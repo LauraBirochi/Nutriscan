@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Scanner</string>
+
+    <!-- ScanActivity -->
+    <string name="permission_camera_required">A permissão da câmera é necessária para escanear produtos.</string>
+    <string name="camera_start_error">Não foi possível iniciar a câmera.</string>
+    <string name="camera_bind_error">Erro ao configurar a câmera.</string>
+    <string name="torch_not_available">Câmera ainda não inicializada.</string>
+    <string name="torch_on">Lanterna ativada</string>
+    <string name="torch_off">Lanterna desativada</string>
+    <string name="scan_analyzing">Analisando código de barras…</string>
+    <string name="barcode_detected">Código detectado: %1$s</string>
+
+    <!-- MainActivity -->
+    <string name="history_opening">Abrindo Histórico…</string>
+    <string name="menu_triggered">Menu acionado</string>
+
+    <!-- SettingsActivity -->
+    <string name="font_size_min">Tamanho mínimo atingido.</string>
+    <string name="font_size_max">Tamanho máximo atingido.</string>
+    <string name="font_size_label">Tamanho da fonte: %1$s</string>
+    <string name="theme_dark_on">Tema Escuro ativado</string>
+    <string name="theme_dark_off">Tema Claro ativado</string>
+    <string name="vibration_on">Vibração ao escanear ativada</string>
+    <string name="vibration_off">Vibração ao escanear desativada</string>
+    <string name="history_save_on">Gravação no histórico ativada</string>
+    <string name="history_save_off">Gravação no histórico desativada</string>
+    <string name="expiration_alert_on">Aviso de expiração ativado</string>
+    <string name="expiration_alert_off">Aviso de expiração desativado</string>
+</resources>

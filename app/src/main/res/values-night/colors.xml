@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Cores Semanticas - Modo Escuro -->
+    <color name="brand_primary">#26A69A</color>
+    <color name="brand_primary_variant">#4DB6AC</color>
+    <color name="brand_secondary">#00E676</color>
+
+    <color name="bg_screen">#12161A</color>
+    <color name="bg_card">#1C2329</color>
+    <color name="bg_card_inner">#262F37</color>
+
+    <color name="text_primary">#F0F4F8</color>
+    <color name="text_secondary">#A5B4C2</color>
+    <color name="text_tertiary">#7A8B99</color>
+
+    <color name="divider_color">#2C3742</color>
+    <color name="icon_tint">#26A69A</color>
+
+    <color name="btn_outlined_text">#F0F4F8</color>
+    <color name="btn_outlined_stroke">#445362</color>
+</resources>
