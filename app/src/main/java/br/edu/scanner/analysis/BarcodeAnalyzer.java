@@ -69,8 +69,14 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
             return;
         }
 
+        android.media.Image mediaImage = imageProxy.getImage();
+        if (mediaImage == null) {
+            imageProxy.close();
+            return;
+        }
+
         InputImage image = InputImage.fromMediaImage(
-                imageProxy.getImage(),
+                mediaImage,
                 imageProxy.getImageInfo().getRotationDegrees()
         );
 
@@ -83,12 +89,15 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
                         // Validação matemática adicional do dígito verificador EAN.
                         // Nota: if-else em vez de switch expression para compatibilidade com Java 11.
                         boolean isValid;
-                        if (barcode.getFormat() == Barcode.FORMAT_EAN_13) {
+                        int format = barcode.getFormat();
+                        if (format == Barcode.FORMAT_EAN_13) {
                             isValid = EanValidator.isValidEan13(raw);
-                        } else if (barcode.getFormat() == Barcode.FORMAT_EAN_8) {
+                        } else if (format == Barcode.FORMAT_UPC_A) {
+                            isValid = EanValidator.isValidUpcA(raw);
+                        } else if (format == Barcode.FORMAT_EAN_8) {
                             isValid = EanValidator.isValidEan8(raw);
                         } else {
-                            isValid = EanValidator.isNumeric(raw);
+                            isValid = EanValidator.isNumeric(raw) || format == Barcode.FORMAT_QR_CODE;
                         }
 
                         if (isValid && isPaused.compareAndSet(false, true)) {
@@ -104,6 +113,20 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
                     // de frames trava e a PreviewView congela.
                     imageProxy.close();
                 });
+    }
+
+    /**
+     * Pausa manualmente a análise de frames.
+     */
+    public void pause() {
+        isPaused.set(true);
+    }
+
+    /**
+     * Retorna se a análise de frames está pausada no momento.
+     */
+    public boolean isPaused() {
+        return isPaused.get();
     }
 
     /**

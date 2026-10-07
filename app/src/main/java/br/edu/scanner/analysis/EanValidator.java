@@ -20,7 +20,18 @@ public final class EanValidator {
      */
     public static boolean isValidEan13(String rawValue) {
         if (rawValue == null || rawValue.length() != 13) return false;
-        return hasValidCheckDigit(rawValue, 13);
+        return hasValidCheckDigit(rawValue);
+    }
+
+    /**
+     * Valida se um código UPC-A possui dígito verificador correto.
+     *
+     * @param rawValue O código de barras bruto como string numérica de 12 dígitos.
+     * @return true se o código for um UPC-A válido, false caso contrário.
+     */
+    public static boolean isValidUpcA(String rawValue) {
+        if (rawValue == null || rawValue.length() != 12) return false;
+        return hasValidCheckDigit(rawValue);
     }
 
     /**
@@ -31,7 +42,7 @@ public final class EanValidator {
      */
     public static boolean isValidEan8(String rawValue) {
         if (rawValue == null || rawValue.length() != 8) return false;
-        return hasValidCheckDigit(rawValue, 8);
+        return hasValidCheckDigit(rawValue);
     }
 
     /**
@@ -42,30 +53,32 @@ public final class EanValidator {
      */
     public static boolean isNumeric(String rawValue) {
         if (rawValue == null || rawValue.isEmpty()) return false;
-        for (char c : rawValue.toCharArray()) {
-            if (!Character.isDigit(c)) return false;
+        for (int i = 0; i < rawValue.length(); i++) {
+            char c = rawValue.charAt(i);
+            if (c < '0' || c > '9') return false;
         }
         return true;
     }
 
     /**
-     * Algoritmo de dígito verificador módulo 10 (GS1 EAN).
-     * Pesos: posições ímpares (a partir da esquerda, 1-indexado) recebem peso 1,
-     * posições pares recebem peso 3. A soma dos produtos deve ser divisível por 10.
+     * Algoritmo oficial GS1 de dígito verificador módulo 10.
+     * Da direita para a esquerda (antes do dígito de checagem),
+     * os dígitos alternam pesos 3 e 1.
      *
-     * @param code   Código completo incluindo o dígito verificador na última posição.
-     * @param length Comprimento esperado (8 para EAN-8, 13 para EAN-13).
+     * @param code Código completo incluindo o dígito verificador na última posição.
      * @return true se o dígito verificador for matematicamente correto.
      */
-    private static boolean hasValidCheckDigit(String code, int length) {
-        if (!isNumeric(code)) return false;
+    private static boolean hasValidCheckDigit(String code) {
+        if (!isNumeric(code) || code.length() < 2) return false;
 
         int sum = 0;
-        for (int i = 0; i < length - 1; i++) {
+        int length = code.length();
+        int multiplier = 3;
+
+        for (int i = length - 2; i >= 0; i--) {
             int digit = code.charAt(i) - '0';
-            // Posições pares (0-indexado, i.e. i=1,3,5,...) recebem peso 3
-            int weight = (i % 2 == 0) ? 1 : 3;
-            sum += digit * weight;
+            sum += digit * multiplier;
+            multiplier = (multiplier == 3) ? 1 : 3;
         }
 
         int computedCheck = (10 - (sum % 10)) % 10;

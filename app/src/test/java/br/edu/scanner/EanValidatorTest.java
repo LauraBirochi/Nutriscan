@@ -66,6 +66,37 @@ public class EanValidatorTest {
     }
 
     // -----------------------------------------------------------------------
+    // UPC-A (12 dígitos) — Casos válidos e inválidos
+    // -----------------------------------------------------------------------
+
+    @Test
+    public void upcA_codigoValidoMonsterStrawberry_retornaTrue() {
+        // Monster Ultra Strawberry Dreams 16oz UPC
+        assertTrue(EanValidator.isValidUpcA("070847891857"));
+    }
+
+    @Test
+    public void upcA_codigoValidoPadrao_retornaTrue() {
+        // UPC-A de referência GS1 padrão
+        assertTrue(EanValidator.isValidUpcA("012345678905"));
+    }
+
+    @Test
+    public void upcA_digitoVerificadorErrado_retornaFalse() {
+        assertFalse(EanValidator.isValidUpcA("070847891859"));
+    }
+
+    @Test
+    public void upcA_tamanhoErrado_11digitos_retornaFalse() {
+        assertFalse(EanValidator.isValidUpcA("07084789185"));
+    }
+
+    @Test
+    public void upcA_nulo_retornaFalse() {
+        assertFalse(EanValidator.isValidUpcA(null));
+    }
+
+    // -----------------------------------------------------------------------
     // EAN-8 — Casos válidos
     // -----------------------------------------------------------------------
 
