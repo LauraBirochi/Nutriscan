@@ -118,6 +118,70 @@
             android:layout_margin="16dp"
             android:background="@drawable/scan_frame" />
 
+        <!-- Overlay elegante de Feedback e Processamento -->
+        <FrameLayout
+            android:id="@+id/overlayFeedback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="16dp"
+            android:background="@drawable/scan_overlay_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <!-- Ícone animado de confirmação (Checkmark) -->
+                <ImageView
+                    android:id="@+id/ivScanSuccessCheck"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:contentDescription="Código lido com sucesso"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_check_circle"
+                    app:tint="@color/brand_secondary"
+                    android:visibility="gone" />
+
+                <!-- Spinner moderno de carregamento -->
+                <ProgressBar
+                    android:id="@+id/scanProgress"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:indeterminateTint="@color/brand_secondary"
+                    android:visibility="gone" />
+
+                <!-- Textos intuitivos para todas as idades -->
+                <TextView
+                    android:id="@+id/textScanStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:text="Código identificado!"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/textScanSubStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="Buscando informações do produto..."
+                    android:textColor="#D0D7DE"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+        </FrameLayout>
+
     </FrameLayout>
 
     <!-- Dica de Usabilidade -->

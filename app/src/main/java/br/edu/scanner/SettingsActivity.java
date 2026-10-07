@@ -5,7 +5,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
@@ -89,8 +88,6 @@ public class SettingsActivity extends BaseActivity {
                 if (currentFontIndex > 0) {
                     currentFontIndex--;
                     applyFontChange();
-                } else {
-                    Toast.makeText(this, getString(R.string.font_size_min), Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -100,8 +97,6 @@ public class SettingsActivity extends BaseActivity {
                 if (currentFontIndex < FontScaleHelper.FONT_SCALES.length - 1) {
                     currentFontIndex++;
                     applyFontChange();
-                } else {
-                    Toast.makeText(this, getString(R.string.font_size_max), Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -110,7 +105,6 @@ public class SettingsActivity extends BaseActivity {
     private void applyFontChange() {
         FontScaleHelper.setFontScaleIndex(this, currentFontIndex);
         updateFontDisplay();
-        Toast.makeText(this, getString(R.string.font_size_label, FontScaleHelper.FONT_LABELS[currentFontIndex]), Toast.LENGTH_SHORT).show();
     }
 
     private void updateFontDisplay() {
@@ -132,30 +126,28 @@ public class SettingsActivity extends BaseActivity {
                 if (isChecked != ThemeHelper.isDarkMode(this)) {
                     ThemeHelper.setDarkMode(this, isChecked);
                     ThemeHelper.applyTheme(this);
-                    String msg = isChecked ? getString(R.string.theme_dark_on) : getString(R.string.theme_dark_off);
-                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
                 }
             });
         }
 
         if (switchVibrate != null) {
+            switchVibrate.setChecked(PreferencesHelper.isVibrationEnabled(this));
             switchVibrate.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                String msg = isChecked ? getString(R.string.vibration_on) : getString(R.string.vibration_off);
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                PreferencesHelper.setVibrationEnabled(this, isChecked);
             });
         }
 
         if (switchHistory != null) {
+            switchHistory.setChecked(PreferencesHelper.isHistoryEnabled(this));
             switchHistory.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                String msg = isChecked ? getString(R.string.history_save_on) : getString(R.string.history_save_off);
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                PreferencesHelper.setHistoryEnabled(this, isChecked);
             });
         }
 
         if (switchExpirationNotification != null) {
+            switchExpirationNotification.setChecked(PreferencesHelper.isExpirationNotificationEnabled(this));
             switchExpirationNotification.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                String msg = isChecked ? getString(R.string.expiration_alert_on) : getString(R.string.expiration_alert_off);
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+                PreferencesHelper.setExpirationNotificationEnabled(this, isChecked);
             });
         }
     }
