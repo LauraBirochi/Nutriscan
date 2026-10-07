@@ -1,0 +1,4 @@
+# Problemas Identificados
+
+### Falha de Reconhecimento em Produtos com Código UPC / Nomes Internacionais (Ex: Monster Ultra Strawberry Dreams)
+A ausência de retorno ao escanear produtos importados ou com padrão americano (como o Monster Ultra Strawberry Dreams) ocorre principalmente pela incompatibilidade de formato entre o código de barras lido pelo scanner (UPC-A de 12 dígitos) e o cadastrado no Open Food Facts (EAN-13 com padding de zero à esquerda, totalizando 13 dígitos), que impede a localização direta do item na API sem uma normalização prévia. Esse obstáculo é agravado pela falta do campo `product_name_en` nos filtros da requisição (`REQUEST_FIELDS`), resultando em nomes nulos para produtos cadastrados apenas em inglês, e pela ausência de uma rotina de validação matemática dedicada a códigos UPC de 12 dígitos no analisador da câmera.
