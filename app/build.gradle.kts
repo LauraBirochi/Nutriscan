@@ -46,6 +46,15 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.guava)
     implementation(libs.mlkit.barcode)
+    implementation(libs.mlkit.text)
+
+    // Network & JSON dependencies
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
+    implementation(libs.gson)
+    implementation(libs.glide)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
