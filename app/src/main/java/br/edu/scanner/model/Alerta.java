@@ -1,12 +1,13 @@
 package br.edu.scanner.model;
 
+import java.io.Serializable;
 import java.util.Objects;
 
 /**
  * Representa um alerta nutricional associado a um produto
  * gerado a partir da classificação regulatória.
  */
-public class Alerta {
+public class Alerta implements Serializable {
 
     private final TipoAlerta tipo;
     private final String mensagem;

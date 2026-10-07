@@ -1,10 +1,12 @@
 package br.edu.scanner.model;
 
+import java.io.Serializable;
+
 /**
  * Representa a tabela de informação nutricional de um alimento
  * calculada na base padrão regulamentar (por 100g para sólidos ou 100ml para líquidos).
  */
-public class Nutrientes {
+public class Nutrientes implements Serializable {
 
     private final double valorEnergeticoKcal;
     private final double acucaresTotaisG;

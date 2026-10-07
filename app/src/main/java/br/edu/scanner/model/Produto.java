@@ -1,5 +1,6 @@
 package br.edu.scanner.model;
 
+import java.io.Serializable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -10,7 +11,7 @@ import java.util.Objects;
  * Desacoplada de bibliotecas de rede, banco de dados ou da câmera,
  * contendo apenas os dados e invariantes de negócio.
  */
-public class Produto {
+public class Produto implements Serializable {
 
     private final String ean;
     private final String nome;
@@ -20,8 +21,8 @@ public class Produto {
     private final String nutriScore;
     private final String novaGroup;
     private final boolean liquido;
-    private final Nutrientes nutrientes;
-    private final List<Alerta> alertas;
+    private Nutrientes nutrientes;
+    private List<Alerta> alertas;
 
     public Produto(
             String ean,
@@ -45,6 +46,11 @@ public class Produto {
         this.liquido = liquido;
         this.nutrientes = nutrientes;
         this.alertas = (alertas != null) ? Collections.unmodifiableList(alertas) : Collections.emptyList();
+    }
+
+    public void updateNutrientes(Nutrientes novosNutrientes, List<Alerta> novosAlertas) {
+        this.nutrientes = novosNutrientes;
+        this.alertas = (novosAlertas != null) ? Collections.unmodifiableList(novosAlertas) : Collections.emptyList();
     }
 
     public String getEan() {
