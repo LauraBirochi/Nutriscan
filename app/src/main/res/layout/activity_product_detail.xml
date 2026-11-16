@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/bg_screen"
     android:fillViewport="true">
 
     <LinearLayout
@@ -25,25 +25,33 @@
 
             <ImageView
                 android:id="@+id/btnBack"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
-                android:contentDescription="Voltar"
-                android:padding="4dp"
-                android:src="@android:drawable/ic_menu_revert"
-                app:tint="#1E293B" />
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Voltar para a tela inicial"
+                android:focusable="true"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="@color/text_primary" />
 
             <ImageView
                 android:id="@+id/btnShare"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:contentDescription="Compartilhar"
-                android:padding="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Compartilhar produto"
+                android:focusable="true"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
                 android:src="@android:drawable/ic_menu_share"
-                app:tint="#1E293B" />
+                app:tint="@color/text_primary" />
         </RelativeLayout>
 
         <!-- 2. CABEÇALHO DO PRODUTO (IMAGEM + NOME + PESO) -->
@@ -440,69 +448,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
-
-        <!-- Card de Escaneamento OCR quando a tabela não vier cadastrada -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardOcrScanPrompt"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/status_healthy_bg"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/status_healthy_stroke"
-            app:strokeWidth="1.5dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <ImageView
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_marginEnd="12dp"
-                    android:contentDescription="Câmera OCR"
-                    android:src="@drawable/lanterna_icon"
-                    app:tint="@color/brand_primary" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Escanear Tabela do Rótulo"
-                        android:textColor="@color/brand_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Aponte a câmera para a tabela nutricional impressa na embalagem"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_arrow_back"
-                    android:rotation="180"
-                    app:tint="@color/brand_primary" />
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
 
         <!-- 6. INFORMAÇÕES NUTRICIONAIS (TEXTVIEWS PRONTOS PARA A API) -->
         <LinearLayout

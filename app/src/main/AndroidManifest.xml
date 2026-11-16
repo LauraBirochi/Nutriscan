@@ -39,7 +39,7 @@
             android:name=".ProductDetailActivity"
             android:exported="false" />
         <activity
-            android:name=".OcrScanActivity"
+            android:name=".presentation.history.HistoryActivity"
             android:exported="false" />
     </application>
 

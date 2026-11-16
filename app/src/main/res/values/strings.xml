@@ -15,6 +15,39 @@
     <string name="history_opening">Abrindo Histórico…</string>
     <string name="menu_triggered">Menu acionado</string>
 
+    <!-- Main Menu BottomSheet -->
+    <string name="menu_title">NutriScan</string>
+    <string name="menu_subtitle">Guia Nutricional &amp; Menu</string>
+    <string name="menu_version_label">v1.0 • RDC 429/2020</string>
+    <string name="menu_action_history">Histórico de Produtos</string>
+    <string name="menu_action_history_desc">Consulte os últimos 30 alimentos escaneados</string>
+    <string name="menu_action_settings">Configurações</string>
+    <string name="menu_action_settings_desc">Ajuste de fonte, tema escuro e vibração</string>
+    <string name="menu_section_anvisa">Rotulagem Frontal ANVISA</string>
+    <string name="menu_anvisa_intro">Conforme a RDC 429/2020 e a IN 75/2020 da ANVISA, alimentos embalados que ultrapassam os limites abaixo recebem selos em formato de lupa indicando alto teor:</string>
+    <string name="menu_anvisa_sugar_title">Açúcar Adicionado</string>
+    <string name="menu_anvisa_sugar_desc">Limite: ≥ 15g por 100g (sólidos) ou ≥ 7,5g por 100ml (líquidos).</string>
+    <string name="menu_anvisa_fat_title">Gordura Saturada</string>
+    <string name="menu_anvisa_fat_desc">Limite: ≥ 6g por 100g (sólidos) ou ≥ 3g por 100ml (líquidos).</string>
+    <string name="menu_anvisa_sodium_title">Sódio</string>
+    <string name="menu_anvisa_sodium_desc">Limite: ≥ 600mg por 100g (sólidos) ou ≥ 300mg por 100ml (líquidos).</string>
+    <string name="menu_section_nova">Classificação NOVA (Processamento)</string>
+    <string name="menu_nova_desc">Criada por pesquisadores da USP, divide os alimentos em 4 grupos:</string>
+    <string name="menu_nova_1_title">Grupo 1: In natura ou minimamente processados</string>
+    <string name="menu_nova_1_desc">Frutas, verduras, grãos, carnes frescas. Base recomendada para alimentação saudável.</string>
+    <string name="menu_nova_2_title">Grupo 2: Ingredientes culinários</string>
+    <string name="menu_nova_2_desc">Óleos, gorduras, sal e açúcar usados no preparo caseiro. Consumir com moderação.</string>
+    <string name="menu_nova_3_title">Grupo 3: Alimentos processados</string>
+    <string name="menu_nova_3_desc">Conservas, queijos simples, pães artesanais. Limitar o consumo rotineiro.</string>
+    <string name="menu_nova_4_title">Grupo 4: Alimentos ultraprocessados</string>
+    <string name="menu_nova_4_desc">Refrigerantes, snacks, embutidos e guloseimas industriais com muitos aditivos. Evitar.</string>
+    <string name="menu_section_nutriscore">Escala Nutri-Score</string>
+    <string name="menu_nutriscore_desc">Classificação de 5 letras (A a E) e cores que sintetiza o equilíbrio nutricional global do produto por 100g/100ml, ponderando nutrientes favoráveis e desfavoráveis.</string>
+    <string name="menu_section_transparency">Fonte dos Dados &amp; Transparência</string>
+    <string name="menu_transparency_desc">Os dados são obtidos via catálogo aberto colaborativo Open Food Facts (openfoodfacts.org). Como os fabricantes podem alterar formulações sem aviso prévio, confira sempre a rotulagem física na embalagem antes de consumir.</string>
+    <string name="menu_btn_close">Fechar Menu</string>
+    <string name="content_desc_close_menu">Fechar menu principal</string>
+
     <!-- SettingsActivity -->
     <string name="font_size_min">Tamanho mínimo atingido.</string>
     <string name="font_size_max">Tamanho máximo atingido.</string>

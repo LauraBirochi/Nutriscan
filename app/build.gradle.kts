@@ -31,6 +31,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -46,7 +49,6 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.guava)
     implementation(libs.mlkit.barcode)
-    implementation(libs.mlkit.text)
 
     // Network & JSON dependencies
     implementation(libs.retrofit)
@@ -55,6 +57,10 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
     implementation(libs.glide)
+
+    // Room Database
+    implementation(libs.room.runtime)
+    annotationProcessor(libs.room.compiler)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)

@@ -10,7 +10,6 @@ import br.edu.scanner.model.Nutrientes;
 import br.edu.scanner.model.TipoAlerta;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**

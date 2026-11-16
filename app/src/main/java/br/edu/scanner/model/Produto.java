@@ -17,12 +17,14 @@ public class Produto implements Serializable {
     private final String nome;
     private final String marca;
     private final String imageUrl;
+    private final String imageNutritionUrl;
     private final String categoria;
     private final String nutriScore;
     private final String novaGroup;
     private final boolean liquido;
-    private Nutrientes nutrientes;
-    private List<Alerta> alertas;
+    private final Nutrientes nutrientes;
+    private final List<Alerta> alertas;
+    private volatile long scannedAt;
 
     public Produto(
             String ean,
@@ -36,21 +38,34 @@ public class Produto implements Serializable {
             Nutrientes nutrientes,
             List<Alerta> alertas
     ) {
+        this(ean, nome, marca, imageUrl, null, categoria, nutriScore, novaGroup, liquido, nutrientes, alertas);
+    }
+
+    public Produto(
+            String ean,
+            String nome,
+            String marca,
+            String imageUrl,
+            String imageNutritionUrl,
+            String categoria,
+            String nutriScore,
+            String novaGroup,
+            boolean liquido,
+            Nutrientes nutrientes,
+            List<Alerta> alertas
+    ) {
         this.ean = Objects.requireNonNull(ean, "EAN não pode ser nulo");
         this.nome = (nome != null && !nome.isEmpty()) ? nome : "Produto sem nome";
         this.marca = (marca != null) ? marca : "";
         this.imageUrl = imageUrl;
+        this.imageNutritionUrl = imageNutritionUrl;
         this.categoria = (categoria != null) ? categoria : "";
         this.nutriScore = nutriScore;
         this.novaGroup = novaGroup;
         this.liquido = liquido;
         this.nutrientes = nutrientes;
         this.alertas = (alertas != null) ? Collections.unmodifiableList(alertas) : Collections.emptyList();
-    }
-
-    public void updateNutrientes(Nutrientes novosNutrientes, List<Alerta> novosAlertas) {
-        this.nutrientes = novosNutrientes;
-        this.alertas = (novosAlertas != null) ? Collections.unmodifiableList(novosAlertas) : Collections.emptyList();
+        this.scannedAt = System.currentTimeMillis();
     }
 
     public String getEan() {
@@ -69,6 +84,10 @@ public class Produto implements Serializable {
         return imageUrl;
     }
 
+    public String getImageNutritionUrl() {
+        return imageNutritionUrl;
+    }
+
     public String getCategoria() {
         return categoria;
     }
@@ -85,6 +104,10 @@ public class Produto implements Serializable {
         return liquido;
     }
 
+    public boolean hasDadosNutricionais() {
+        return nutrientes != null && nutrientes.isTabelaNutricionalPresente();
+    }
+
     public Nutrientes getNutrientes() {
         return nutrientes;
     }
@@ -98,6 +121,14 @@ public class Produto implements Serializable {
      */
     public boolean possuiAlertasAnvisa() {
         return !alertas.isEmpty();
+    }
+
+    public long getScannedAt() {
+        return scannedAt;
+    }
+
+    public void setScannedAt(long scannedAt) {
+        this.scannedAt = scannedAt;
     }
 
     @Override

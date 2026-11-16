@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -34,23 +35,22 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
-import com.google.mlkit.vision.barcode.common.Barcode;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import androidx.lifecycle.ViewModelProvider;
+
 import br.edu.scanner.analysis.BarcodeAnalyzer;
 import br.edu.scanner.analysis.BarcodeListener;
-import br.edu.scanner.data.repository.ProductCallback;
-import br.edu.scanner.data.repository.ProductRepository;
-import br.edu.scanner.data.repository.ProductRepositoryImpl;
+import br.edu.scanner.data.NetworkHelper;
 import br.edu.scanner.model.Produto;
+import br.edu.scanner.presentation.viewmodel.AppViewModelFactory;
+import br.edu.scanner.presentation.viewmodel.ScanUiState;
+import br.edu.scanner.presentation.viewmodel.ScanViewModel;
 
 public class ScanActivity extends BaseActivity implements BarcodeListener {
 
@@ -71,10 +71,31 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
     private Camera camera;
     private boolean isTorchOn = false;
 
-    // P-06: Flag para controle estrito de concorrência e evitar disparos simultâneos
-    private volatile boolean isLoading = false;
+    private ScanViewModel viewModel;
+    private boolean hasNavigated = false;
 
-    private ProductRepository productRepository;
+    // Timeout de detecção quando a câmera aponta para um objeto sem código de barras válido
+    private static final long SCAN_DETECTION_TIMEOUT_MS = 10_000L;
+    private final android.os.Handler scanTimeoutHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable scanTimeoutRunnable = () -> {
+        if ((viewModel == null || !viewModel.isLoading()) && !isFinishing() && !isDestroyed()) {
+            if (textScanInstruction != null) {
+                textScanInstruction.setText("Nenhum código de barras identificado. Aproxime o código EAN ou ajuste o foco.");
+            }
+            Toast.makeText(ScanActivity.this,
+                    "Nenhum código de barras detectado até agora. Posicione o código dentro da moldura.",
+                    Toast.LENGTH_LONG).show();
+        }
+    };
+    private final Runnable resumeAnalyzerRunnable = this::resumeAnalyzerWithTimeout;
+    private final Runnable errorRecoveryRunnable = () -> {
+        if (!isFinishing() && !isDestroyed()) {
+            if (viewModel != null) {
+                viewModel.resetToIdle(false);
+            }
+            resumeAnalyzerWithTimeout();
+        }
+    };
 
     /**
      * Executor dedicado para análise de frames do ML Kit.
@@ -106,30 +127,15 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_scan);
 
-        productRepository = new ProductRepositoryImpl();
+        viewModel = new ViewModelProvider(this, AppViewModelFactory.getInstance(this))
+                .get(ScanViewModel.class);
+        viewModel.getUiState().observe(this, this::renderUiState);
 
         // Executor criado antes do bind da câmera.
         analysisExecutor = Executors.newSingleThreadExecutor();
         barcodeAnalyzer = new BarcodeAnalyzer(this);
 
-        View mainView = findViewById(R.id.main);
-        if (mainView != null) {
-            int initialPaddingLeft   = mainView.getPaddingLeft();
-            int initialPaddingTop    = mainView.getPaddingTop();
-            int initialPaddingRight  = mainView.getPaddingRight();
-            int initialPaddingBottom = mainView.getPaddingBottom();
-
-            ViewCompat.setOnApplyWindowInsetsListener(mainView, (v, insets) -> {
-                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(
-                        initialPaddingLeft   + systemBars.left,
-                        initialPaddingTop    + systemBars.top,
-                        initialPaddingRight  + systemBars.right,
-                        initialPaddingBottom + systemBars.bottom
-                );
-                return insets;
-            });
-        }
+        applySystemBarsPadding(findViewById(R.id.main), true);
 
         buttonBack          = findViewById(R.id.buttonBack);
         buttonTorch         = findViewById(R.id.buttonTorch);
@@ -151,18 +157,20 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
             buttonTorch.setOnClickListener(v -> toggleTorch());
         }
 
-        // Botão manual de scan: retoma a análise caso o analisador esteja pausado.
+        // Botão manual de scan: limpa cooldown, oculta feedback e retoma a análise.
         if (buttonScan != null) {
             buttonScan.setOnClickListener(v -> {
-                if (isLoading) {
+                if (viewModel.isLoading()) {
                     Toast.makeText(this, "Consulta já em andamento...", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                setScanningUiState(false);
+                scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+                viewModel.resetToIdle(true);
                 Toast.makeText(this, getString(R.string.scan_analyzing), Toast.LENGTH_SHORT).show();
                 if (barcodeAnalyzer != null) {
                     barcodeAnalyzer.resume();
                 }
+                startScanTimeout();
             });
         }
 
@@ -175,120 +183,126 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
     @Override
     public void onBarcodeDetected(String rawValue, int format) {
-        // P-06: Impede múltiplos disparos concorrentes
-        if (isLoading) {
+        if (viewModel == null || hasNavigated) {
             return;
         }
-        isLoading = true;
 
-        // P-05: Feedback tátil instantâneo (<15ms)
+        boolean accepted = viewModel.onBarcodeDetected(rawValue, NetworkHelper.isNetworkAvailable(this));
+        if (!accepted) {
+            if (!viewModel.isLoading() && barcodeAnalyzer != null) {
+                barcodeAnalyzer.resume();
+            }
+            return;
+        }
+
+        Log.i(TAG, "CÓDIGO DETECTADO PELA CÂMERA: " + rawValue + " (formato: " + format + ")");
+        cancelScanTimeout();
+        scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
         triggerHapticFeedback();
 
         // Pausa a câmera imediatamente para evitar processamento de frames em paralelo
+        pauseAnalyzer();
+    }
+
+    private void pauseAnalyzer() {
         if (barcodeAnalyzer != null) {
             barcodeAnalyzer.pause();
         }
+    }
 
-        // O callback pode chegar de uma thread de background — garante UI na Main Thread.
-        runOnUiThread(() -> {
-            Log.i(TAG, "CÓDIGO DETECTADO PELA CÂMERA: " + rawValue + " (formato: " + format + ")");
+    private void renderUiState(ScanUiState state) {
+        if (state == null || isFinishing() || isDestroyed()) {
+            return;
+        }
 
-            // Feedback visual imediato: animação de confirmação e sobreposição
-            showBarcodeIdentifiedAnimation();
-
-            if (!br.edu.scanner.data.NetworkHelper.isNetworkAvailable(ScanActivity.this)) {
+        switch (state.getStatus()) {
+            case IDLE:
                 setScanningUiState(false);
-                isLoading = false;
-                Toast.makeText(ScanActivity.this,
-                        "Sem conexão com a internet. Verifique o Wi-Fi ou Dados Móveis do aparelho.",
-                        Toast.LENGTH_LONG).show();
+                break;
 
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    if (barcodeAnalyzer != null && !isFinishing() && !isDestroyed()) {
-                        barcodeAnalyzer.resume();
-                    }
-                }, 3000);
-                return;
-            }
+            case LOADING:
+                pauseAnalyzer();
+                showBarcodeIdentifiedAnimation();
+                break;
 
-            productRepository.getProductByBarcode(rawValue, new ProductCallback() {
-                @Override
-                public void onSuccess(Produto produto) {
-                    runOnUiThread(() -> {
-                        setScanningUiState(false);
-                        isLoading = false;
-                        if (isFinishing() || isDestroyed()) return;
-
-                        Log.d(TAG, "Produto obtido: " + produto.getNome() +
-                                " | Marca: " + produto.getMarca() +
-                                " | Alertas ANVISA: " + produto.getAlertas().size());
-
-                        Intent intent = ProductDetailActivity.newIntent(ScanActivity.this, produto);
-                        startActivity(intent);
-                    });
+            case NO_NETWORK:
+                pauseAnalyzer();
+                cancelScanTimeout();
+                setScanningUiState(false);
+                if (state.consumeFeedbackEvent()) {
+                    Toast.makeText(ScanActivity.this,
+                            "Sem conexão com a internet. Verifique o Wi-Fi ou Dados Móveis do aparelho.",
+                            Toast.LENGTH_LONG).show();
+                    scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+                    scanTimeoutHandler.postDelayed(errorRecoveryRunnable, 3000L);
                 }
+                break;
 
-                @Override
-                public void onNotFound(String barcode) {
-                    runOnUiThread(() -> {
-                        isLoading = false;
-                        if (isFinishing() || isDestroyed()) return;
-
-                        Log.w(TAG, "Produto não encontrado");
-                        if (textScanStatus != null) {
-                            textScanStatus.setText("Produto não cadastrado");
-                        }
-                        if (textScanSubStatus != null) {
-                            textScanSubStatus.setText("Tente apontar para outro item");
-                        }
-                        if (scanProgress != null) {
-                            scanProgress.setVisibility(View.GONE);
-                        }
-                        Toast.makeText(ScanActivity.this,
-                                "Produto não encontrado na base de dados.",
-                                Toast.LENGTH_LONG).show();
-
-                        // Aguarda 2.5s de cooldown antes de tentar ler novamente
-                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                            setScanningUiState(false);
-                            if (barcodeAnalyzer != null && !isFinishing() && !isDestroyed()) {
-                                barcodeAnalyzer.resume();
-                            }
-                        }, 2500);
-                    });
+            case SUCCESS:
+                if (hasNavigated) {
+                    return;
                 }
-
-                @Override
-                public void onError(String errorMessage) {
-                    runOnUiThread(() -> {
-                        isLoading = false;
-                        if (isFinishing() || isDestroyed()) return;
-
-                        Log.e(TAG, "Erro na API: " + errorMessage);
-                        if (textScanStatus != null) {
-                            textScanStatus.setText("Não foi possível carregar");
-                        }
-                        if (textScanSubStatus != null) {
-                            textScanSubStatus.setText("Tente novamente em instantes");
-                        }
-                        if (scanProgress != null) {
-                            scanProgress.setVisibility(View.GONE);
-                        }
-                        Toast.makeText(ScanActivity.this,
-                                "Erro ao consultar produto. Tente novamente.",
-                                Toast.LENGTH_LONG).show();
-
-                        // Aguarda 2.5s de cooldown antes de tentar ler novamente
-                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                            setScanningUiState(false);
-                            if (barcodeAnalyzer != null && !isFinishing() && !isDestroyed()) {
-                                barcodeAnalyzer.resume();
-                            }
-                        }, 2500);
-                    });
+                Produto produto = state.getProduto();
+                if (produto == null) {
+                    return;
                 }
-            });
-        });
+                hasNavigated = true;
+                cancelScanTimeout();
+                setScanningUiState(false);
+
+                Log.d(TAG, "Produto obtido: " + produto.getNome() +
+                        " | Marca: " + produto.getMarca() +
+                        " | Alertas ANVISA: " + produto.getAlertas().size());
+
+                Intent intent = ProductDetailActivity.newIntent(ScanActivity.this, produto, true);
+                startActivity(intent);
+                finish();
+                break;
+
+            case NOT_FOUND:
+                pauseAnalyzer();
+                cancelScanTimeout();
+                String barcode = state.getBarcode() != null ? state.getBarcode() : "";
+                Log.w(TAG, "Produto não encontrado para código: " + barcode);
+
+                showTerminalOverlayFeedback(
+                        "Produto não encontrado",
+                        "Código " + barcode
+                                + " sem cadastro completo.\nAponte para outro item e toque em ESCANEAR CÓDIGO."
+                );
+                if (scanFrame != null) {
+                    scanFrame.setBackgroundResource(R.drawable.scan_frame);
+                    scanFrame.setAlpha(1.0f);
+                }
+                if (textScanInstruction != null) {
+                    textScanInstruction.setText("Toque em 'ESCANEAR CÓDIGO' para ler outro produto");
+                }
+                if (state.consumeFeedbackEvent()) {
+                    Toast.makeText(ScanActivity.this,
+                            "Produto não encontrado na base de dados.",
+                            Toast.LENGTH_LONG).show();
+                }
+                break;
+
+            case ERROR:
+                pauseAnalyzer();
+                cancelScanTimeout();
+                Log.e(TAG, "Erro na API: " + state.getErrorMessage());
+                showTerminalOverlayFeedback(
+                        "Não foi possível carregar",
+                        "Tente novamente em instantes"
+                );
+                if (state.consumeFeedbackEvent()) {
+                    Toast.makeText(ScanActivity.this,
+                            "Erro ao consultar produto. Tente novamente.",
+                            Toast.LENGTH_LONG).show();
+
+                    // Aguarda 2.5s de cooldown antes de tentar ler novamente
+                    scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+                    scanTimeoutHandler.postDelayed(errorRecoveryRunnable, 2500L);
+                }
+                break;
+        }
     }
 
     private void triggerHapticFeedback() {
@@ -298,22 +312,32 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
         // Aciona o motor de vibração físico do dispositivo diretamente
         try {
-            Vibrator vibrator;
+            Vibrator vibrator = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 VibratorManager vibratorManager = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-                vibrator = vibratorManager != null ? vibratorManager.getDefaultVibrator() : null;
-            } else {
+                if (vibratorManager != null) {
+                    vibrator = vibratorManager.getDefaultVibrator();
+                }
+            }
+            if (vibrator == null) {
                 vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
             }
 
             if (vibrator != null && vibrator.hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(70, VibrationEffect.DEFAULT_AMPLITUDE));
+                VibrationEffect effect = VibrationEffect.createOneShot(130, 255);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    VibrationAttributes attributes = new VibrationAttributes.Builder()
+                            .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
+                            .build();
+                    vibrator.vibrate(effect, attributes);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(effect);
                 } else {
-                    vibrator.vibrate(70);
+                    vibrator.vibrate(130);
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.e(TAG, "Falha ao acionar motor de vibração físico", e);
         }
 
         runOnUiThread(() -> {
@@ -438,10 +462,71 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
     @Override
     protected void onResume() {
         super.onResume();
-        isLoading = false;
-        setScanningUiState(false);
+        hasNavigated = false;
+        scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+        ScanUiState currentState = viewModel != null ? viewModel.getUiState().getValue() : null;
+        if (currentState != null
+                && (currentState.getStatus() == ScanUiState.Status.LOADING
+                || currentState.getStatus() == ScanUiState.Status.NOT_FOUND)) {
+            pauseAnalyzer();
+            return;
+        }
+        if (viewModel != null) {
+            viewModel.resetToIdle(false);
+        } else {
+            setScanningUiState(false);
+        }
+        // Delay suave de 500ms para estabilização da visualização antes de retomar a análise de frames (A-01)
         if (barcodeAnalyzer != null) {
+            scanTimeoutHandler.removeCallbacks(resumeAnalyzerRunnable);
+            scanTimeoutHandler.postDelayed(resumeAnalyzerRunnable, 500);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        scanTimeoutHandler.removeCallbacks(resumeAnalyzerRunnable);
+        scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+        cancelScanTimeout();
+    }
+
+    private void startScanTimeout() {
+        cancelScanTimeout();
+        scanTimeoutHandler.postDelayed(scanTimeoutRunnable, SCAN_DETECTION_TIMEOUT_MS);
+    }
+
+    private void cancelScanTimeout() {
+        scanTimeoutHandler.removeCallbacks(scanTimeoutRunnable);
+    }
+
+    /** Cancela animações residuais da confirmação e exibe mensagem de falha/não encontrado no overlay. */
+    private void showTerminalOverlayFeedback(String status, String subStatus) {
+        if (ivScanSuccessCheck != null) {
+            ivScanSuccessCheck.animate().cancel();
+            ivScanSuccessCheck.setVisibility(View.GONE);
+        }
+        if (scanProgress != null) {
+            scanProgress.animate().cancel();
+            scanProgress.setVisibility(View.GONE);
+        }
+        if (overlayFeedback != null) {
+            overlayFeedback.animate().cancel();
+            overlayFeedback.setVisibility(View.VISIBLE);
+            overlayFeedback.setAlpha(1.0f);
+        }
+        if (textScanStatus != null) {
+            textScanStatus.setText(status);
+        }
+        if (textScanSubStatus != null) {
+            textScanSubStatus.setText(subStatus);
+        }
+    }
+
+    private void resumeAnalyzerWithTimeout() {
+        if (!isFinishing() && !isDestroyed() && barcodeAnalyzer != null) {
             barcodeAnalyzer.resume();
+            startScanTimeout();
         }
     }
 
@@ -556,11 +641,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-
-        // P-06: Cancela requisições ativas de rede para evitar vazamento
-        if (productRepository != null) {
-            productRepository.cancelPendingRequests();
-        }
+        scanTimeoutHandler.removeCallbacksAndMessages(null);
 
         // Encerra o executor de análise de frames, liberando a thread de background.
         if (analysisExecutor != null) {

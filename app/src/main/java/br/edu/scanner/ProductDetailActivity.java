@@ -16,16 +16,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.ColorRes;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
+import androidx.lifecycle.ViewModelProvider;
 import android.content.res.ColorStateList;
 
 import com.bumptech.glide.Glide;
@@ -37,13 +34,14 @@ import com.bumptech.glide.request.target.Target;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
-import java.util.List;
 import java.util.Locale;
 
 import br.edu.scanner.model.Alerta;
 import br.edu.scanner.model.Nutrientes;
 import br.edu.scanner.model.Produto;
 import br.edu.scanner.model.TipoAlerta;
+import br.edu.scanner.presentation.viewmodel.AppViewModelFactory;
+import br.edu.scanner.presentation.viewmodel.ProductDetailViewModel;
 
 /**
  * Activity responsável por exibir a tela de resultado detalhada do produto escaneado.
@@ -51,6 +49,9 @@ import br.edu.scanner.model.TipoAlerta;
 public class ProductDetailActivity extends BaseActivity {
 
     public static final String EXTRA_PRODUTO = "extra_produto";
+    public static final String EXTRA_FROM_SCAN = "extra_from_scan";
+
+    private boolean isFromScan = false;
 
     private ImageView btnBack;
     private ImageView btnShare;
@@ -75,7 +76,6 @@ public class ProductDetailActivity extends BaseActivity {
     private LinearLayout layoutAnvisaPositive;
     private LinearLayout layoutAnvisaAlerts;
     private TextView tvAnvisaHeader;
-    private LinearLayout layoutAnvisaBadges;
     private MaterialCardView cardBadgeSugar;
     private MaterialCardView cardBadgeFat;
     private MaterialCardView cardBadgeSodium;
@@ -86,28 +86,19 @@ public class ProductDetailActivity extends BaseActivity {
     private TextView tvSodiumValue;
     private MaterialButton btnAlternatives;
 
-    private MaterialCardView cardOcrScanPrompt;
     private TextView tvAnvisaPositiveText;
     private ImageView ivAnvisaPositiveIcon;
 
-    private Produto produto;
-
-    private final ActivityResultLauncher<Intent> ocrScanLauncher =
-            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    Nutrientes ocrNut = (Nutrientes) result.getData().getSerializableExtra(OcrScanActivity.EXTRA_NUTRIENTES_RESULT);
-                    if (ocrNut != null && produto != null) {
-                        List<Alerta> novosAlertas = br.edu.scanner.domain.ClassificacaoAnvisa.classificar(ocrNut, produto.isLiquido());
-                        produto.updateNutrientes(ocrNut, novosAlertas);
-                        loadProductData();
-                        Toast.makeText(this, "Tabela nutricional atualizada e classificada com sucesso!", Toast.LENGTH_LONG).show();
-                    }
-                }
-            });
+    private ProductDetailViewModel viewModel;
 
     public static Intent newIntent(Context context, Produto produto) {
+        return newIntent(context, produto, false);
+    }
+
+    public static Intent newIntent(Context context, Produto produto, boolean fromScan) {
         Intent intent = new Intent(context, ProductDetailActivity.class);
         intent.putExtra(EXTRA_PRODUTO, produto);
+        intent.putExtra(EXTRA_FROM_SCAN, fromScan);
         return intent;
     }
 
@@ -117,10 +108,39 @@ public class ProductDetailActivity extends BaseActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_product_detail);
 
+        if (getIntent() != null) {
+            isFromScan = getIntent().getBooleanExtra(EXTRA_FROM_SCAN, false);
+        }
+
         initViews();
-        setupWindowInsets();
-        loadProductData();
+        applySystemBarsPadding(findViewById(R.id.main), true);
         setupListeners();
+
+        viewModel = new ViewModelProvider(this, AppViewModelFactory.getInstance(this))
+                .get(ProductDetailViewModel.class);
+
+        Produto extraProduto = getIntent() != null
+                ? (Produto) getIntent().getSerializableExtra(EXTRA_PRODUTO)
+                : null;
+        if (extraProduto != null) {
+            viewModel.setInitialProduct(extraProduto);
+        }
+
+        if (viewModel.getProdutoLiveData().getValue() == null) {
+            Toast.makeText(this, "Nenhum dado do produto foi recebido.", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
+        observeViewModel();
+    }
+
+    private void observeViewModel() {
+        viewModel.getProdutoLiveData().observe(this, updated -> {
+            if (updated != null) {
+                renderProduct(updated);
+            }
+        });
     }
 
     private void initViews() {
@@ -147,7 +167,6 @@ public class ProductDetailActivity extends BaseActivity {
         layoutAnvisaPositive = findViewById(R.id.layoutAnvisaPositive);
         layoutAnvisaAlerts = findViewById(R.id.layoutAnvisaAlerts);
         tvAnvisaHeader = findViewById(R.id.tvAnvisaHeader);
-        layoutAnvisaBadges = findViewById(R.id.layoutAnvisaBadges);
         cardBadgeSugar = findViewById(R.id.cardBadgeSugar);
         cardBadgeFat = findViewById(R.id.cardBadgeFat);
         cardBadgeSodium = findViewById(R.id.cardBadgeSodium);
@@ -158,64 +177,35 @@ public class ProductDetailActivity extends BaseActivity {
         tvSodiumValue = findViewById(R.id.tvSodiumValue);
         btnAlternatives = findViewById(R.id.btnAlternatives);
 
-        cardOcrScanPrompt = findViewById(R.id.cardOcrScanPrompt);
         tvAnvisaPositiveText = findViewById(R.id.tvAnvisaPositiveText);
         ivAnvisaPositiveIcon = findViewById(R.id.ivAnvisaPositiveIcon);
     }
 
-    private void setupWindowInsets() {
-        View mainView = findViewById(R.id.main);
-        if (mainView != null) {
-            int initialPaddingLeft = mainView.getPaddingLeft();
-            int initialPaddingTop = mainView.getPaddingTop();
-            int initialPaddingRight = mainView.getPaddingRight();
-            int initialPaddingBottom = mainView.getPaddingBottom();
-
-            ViewCompat.setOnApplyWindowInsetsListener(mainView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                );
-                v.setPadding(
-                        initialPaddingLeft + insets.left,
-                        initialPaddingTop + insets.top,
-                        initialPaddingRight + insets.right,
-                        initialPaddingBottom + insets.bottom
-                );
-                return windowInsets;
-            });
-        }
-    }
-
-    private void loadProductData() {
-        if (produto == null && getIntent() != null && getIntent().hasExtra(EXTRA_PRODUTO)) {
-            produto = (Produto) getIntent().getSerializableExtra(EXTRA_PRODUTO);
-        }
-
-        if (produto == null) {
-            Toast.makeText(this, "Nenhum dado do produto foi recebido.", Toast.LENGTH_SHORT).show();
-            finish();
+    private void renderProduct(Produto produtoAtual) {
+        if (produtoAtual == null) {
             return;
         }
 
         // 1. Imagem Real do Produto via Glide
-        setupProductImage(produto.getImageUrl());
+        setupProductImage(produtoAtual.getImageUrl());
 
         // 2. Cabeçalho
-        tvProductName.setText(produto.getNome());
-        String brandAndCategory = !produto.getMarca().isEmpty() ? produto.getMarca() : produto.getCategoria();
-        tvProductWeight.setText(!brandAndCategory.isEmpty() ? brandAndCategory : "Por 100g/100ml");
+        tvProductName.setText(produtoAtual.getNome());
+        String brandAndCategory = !produtoAtual.getMarca().isEmpty() ? produtoAtual.getMarca() : produtoAtual.getCategoria();
+        String subtitle = !brandAndCategory.isEmpty() ? brandAndCategory : "Por 100g/100ml";
+        tvProductWeight.setText(subtitle);
 
         // 3. Classificação NOVA
-        setupNovaClassification(produto.getNovaGroup());
+        setupNovaClassification(produtoAtual.getNovaGroup());
 
         // 4. Classificação Nutri-Score / NutriScan
-        setupNutriscoreClassification(produto.getNutriScore());
+        setupNutriscoreClassification(produtoAtual.getNutriScore());
 
         // 5. Classificação ANVISA (Lupas / Alertas)
-        setupAnvisaClassification(produto);
+        setupAnvisaClassification(produtoAtual);
 
         // 6. Tabela Nutricional
-        setupNutritionalValues(produto.getNutrientes());
+        setupNutritionalValues(produtoAtual.getNutrientes());
     }
 
     private void setupProductImage(String imageUrl) {
@@ -352,7 +342,7 @@ public class ProductDetailActivity extends BaseActivity {
                         R.color.status_danger_bg, R.color.status_danger_stroke,
                         R.color.status_danger_text, R.color.status_danger_accent,
                         R.drawable.ic_error_outline);
-                tvNovaClassification.setText("Grupo 4: Ultraprocessado - Alto em açúcares, gorduras e aditivos.");
+                tvNovaClassification.setText("Grupo 4: Ultraprocessado - Formulação industrial com aditivos, conservantes, adoçantes ou ingredientes refinados.");
                 break;
             default:
                 applyCardTheme(cardNova, ivNovaStatusIcon, tvNovaClassification,
@@ -446,45 +436,54 @@ public class ProductDetailActivity extends BaseActivity {
             cardBadgeSodium.setVisibility(hasSodium ? View.VISIBLE : View.GONE);
         }
 
-        boolean hasNutritionalData = hasValidNutrients(produto.getNutrientes());
+        ProductDetailViewModel.AnvisaCardState cardState = ProductDetailViewModel.resolveAnvisaCardState(produto);
 
-        if (!hasNutritionalData) {
-            if (cardAnvisa != null) {
-                cardAnvisa.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_neutral_bg));
-                cardAnvisa.setStrokeColor(ContextCompat.getColor(this, R.color.status_neutral_stroke));
-            }
+        if (cardState != ProductDetailViewModel.AnvisaCardState.COM_ALERTAS) {
             if (layoutAnvisaPositive != null) {
                 layoutAnvisaPositive.setVisibility(View.VISIBLE);
             }
             if (layoutAnvisaAlerts != null) {
                 layoutAnvisaAlerts.setVisibility(View.GONE);
             }
-            if (ivAnvisaPositiveIcon != null) {
-                ivAnvisaPositiveIcon.setImageResource(R.drawable.ic_info_outline);
-                ImageViewCompat.setImageTintList(ivAnvisaPositiveIcon, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.status_neutral_accent)));
-            }
-            if (tvAnvisaPositiveText != null) {
-                tvAnvisaPositiveText.setText("Tabela nutricional pendente na base pública. Escaneie o rótulo para calcular os selos.");
-                tvAnvisaPositiveText.setTextColor(ContextCompat.getColor(this, R.color.status_neutral_text));
-            }
-        } else if (!produto.possuiAlertasAnvisa()) {
-            if (cardAnvisa != null) {
-                cardAnvisa.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_healthy_bg));
-                cardAnvisa.setStrokeColor(ContextCompat.getColor(this, R.color.status_healthy_stroke));
-            }
-            if (layoutAnvisaPositive != null) {
-                layoutAnvisaPositive.setVisibility(View.VISIBLE);
-            }
-            if (layoutAnvisaAlerts != null) {
-                layoutAnvisaAlerts.setVisibility(View.GONE);
-            }
-            if (ivAnvisaPositiveIcon != null) {
-                ivAnvisaPositiveIcon.setImageResource(R.drawable.ic_check_circle);
-                ImageViewCompat.setImageTintList(ivAnvisaPositiveIcon, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.status_healthy_accent)));
-            }
-            if (tvAnvisaPositiveText != null) {
-                tvAnvisaPositiveText.setText("Produto dentro dos limites regulatórios saudáveis (sem excessos de açúcares, gorduras ou sódio).");
-                tvAnvisaPositiveText.setTextColor(ContextCompat.getColor(this, R.color.status_healthy_text));
+
+            switch (cardState) {
+                case SEM_DADOS_NUTRICIONAIS:
+                    applyCardTheme(cardAnvisa, ivAnvisaPositiveIcon, tvAnvisaPositiveText,
+                            R.color.status_neutral_bg, R.color.status_neutral_stroke,
+                            R.color.status_neutral_text, R.color.status_neutral_accent,
+                            R.drawable.ic_info_outline);
+                    if (tvAnvisaPositiveText != null) {
+                        tvAnvisaPositiveText.setText("Informações nutricionais não cadastradas pelo fabricante na base de dados pública.");
+                    }
+                    break;
+                case TABELA_INCOMPLETA:
+                    applyCardTheme(cardAnvisa, ivAnvisaPositiveIcon, tvAnvisaPositiveText,
+                            R.color.status_moderate_bg, R.color.status_moderate_stroke,
+                            R.color.status_moderate_text, R.color.status_moderate_accent,
+                            R.drawable.ic_warning_amber);
+                    if (tvAnvisaPositiveText != null) {
+                        tvAnvisaPositiveText.setText("Tabela nutricional incompleta na base pública (faltam açúcares, gordura saturada ou sódio para confirmar a ausência de lupas ANVISA).");
+                    }
+                    break;
+                case NOVA4_SEM_LUPAS:
+                    applyCardTheme(cardAnvisa, ivAnvisaPositiveIcon, tvAnvisaPositiveText,
+                            R.color.status_moderate_bg, R.color.status_moderate_stroke,
+                            R.color.status_moderate_text, R.color.status_moderate_accent,
+                            R.drawable.ic_warning_amber);
+                    if (tvAnvisaPositiveText != null) {
+                        tvAnvisaPositiveText.setText("Sem lupas ANVISA para açúcares, gorduras sat. ou sódio; porém é ultraprocessado (NOVA 4) — atenção a aditivos e adoçantes.");
+                    }
+                    break;
+                case SAUDAVEL:
+                default:
+                    applyCardTheme(cardAnvisa, ivAnvisaPositiveIcon, tvAnvisaPositiveText,
+                            R.color.status_healthy_bg, R.color.status_healthy_stroke,
+                            R.color.status_healthy_text, R.color.status_healthy_accent,
+                            R.drawable.ic_check_circle);
+                    if (tvAnvisaPositiveText != null) {
+                        tvAnvisaPositiveText.setText("Produto dentro dos limites regulatórios saudáveis (sem excessos de açúcares, gorduras saturadas ou sódio).");
+                    }
+                    break;
             }
         } else {
             int alertCount = (hasSugar ? 1 : 0) + (hasFat ? 1 : 0) + (hasSodium ? 1 : 0);
@@ -532,27 +531,8 @@ public class ProductDetailActivity extends BaseActivity {
         }
     }
 
-    private boolean hasValidNutrients(Nutrientes nut) {
-        return nut != null && (nut.getValorEnergeticoKcal() > 0
-                || nut.getAcucaresTotaisG() > 0
-                || nut.getGordurasTotaisG() > 0
-                || nut.getSodioMg() > 0);
-    }
-
     private void setupNutritionalValues(Nutrientes nut) {
-        boolean hasData = hasValidNutrients(nut);
-
-        if (cardOcrScanPrompt != null) {
-            if (!hasData) {
-                cardOcrScanPrompt.setVisibility(View.VISIBLE);
-                cardOcrScanPrompt.setOnClickListener(v -> {
-                    Intent intent = new Intent(this, OcrScanActivity.class);
-                    ocrScanLauncher.launch(intent);
-                });
-            } else {
-                cardOcrScanPrompt.setVisibility(View.GONE);
-            }
-        }
+        boolean hasData = ProductDetailViewModel.hasValidNutrients(nut);
 
         if (!hasData) {
             tvCaloriesValue.setText("--");
@@ -563,15 +543,28 @@ public class ProductDetailActivity extends BaseActivity {
         }
 
         tvCaloriesValue.setText(String.format(Locale.getDefault(), "%.0f kcal", nut.getValorEnergeticoKcal()));
-        tvSugarValue.setText(String.format(Locale.getDefault(), "%.1fg", nut.getAcucaresTotaisG()));
-        tvFatValue.setText(String.format(Locale.getDefault(), "%.1fg", nut.getGordurasTotaisG()));
-        tvSodiumValue.setText(String.format(Locale.getDefault(), "%.0fmg", nut.getSodioMg()));
+        tvSugarValue.setText(nut.isAcucaresInformados()
+                ? String.format(Locale.getDefault(), "%.1fg", nut.getAcucaresTotaisG())
+                : "--");
+        tvFatValue.setText((!nut.isGordurasSaturadasInformadas() && nut.getGordurasTotaisG() == 0.0)
+                ? "--"
+                : String.format(Locale.getDefault(), "%.1fg", nut.getGordurasTotaisG()));
+        tvSodiumValue.setText(nut.isSodioInformado()
+                ? String.format(Locale.getDefault(), "%.0fmg", nut.getSodioMg())
+                : "--");
     }
 
     private void setupListeners() {
         if (btnBack != null) {
-            btnBack.setOnClickListener(v -> finish());
+            btnBack.setOnClickListener(v -> navigateBack());
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                navigateBack();
+            }
+        });
 
         if (btnShare != null) {
             btnShare.setOnClickListener(v -> shareProduct());
@@ -584,15 +577,22 @@ public class ProductDetailActivity extends BaseActivity {
         }
     }
 
-    private void shareProduct() {
-        if (produto == null) return;
+    private void navigateBack() {
+        if (isFromScan || isTaskRoot()) {
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            finish();
+        } else {
+            finish();
+        }
+    }
 
-        String shareText = "Confira a análise nutricional de " + produto.getNome() +
-                (produto.getMarca().isEmpty() ? "" : " (" + produto.getMarca() + ")") +
-                ":\n- Alertas ANVISA: " + (produto.possuiAlertasAnvisa() ? produto.getAlertas().size() : "Nenhum") +
-                "\n- NutriScore: " + (produto.getNutriScore() != null ? produto.getNutriScore() : "N/D") +
-                "\n- Código de barras: " + produto.getEan() +
-                "\n\nAnalisado via Nutriscan.";
+    private void shareProduct() {
+        Produto current = viewModel != null ? viewModel.getProdutoLiveData().getValue() : null;
+        if (current == null) return;
+
+        String shareText = ProductDetailViewModel.buildShareText(current);
 
         Intent sendIntent = new Intent();
         sendIntent.setAction(Intent.ACTION_SEND);

@@ -14,6 +14,13 @@ public interface ProductRepository {
     void getProductByBarcode(String barcode, ProductCallback callback);
 
     /**
+     * Indica se o código já está disponível no cache em memória da sessão (ex.: leitura offline).
+     */
+    default boolean hasCachedProduct(String barcode) {
+        return false;
+    }
+
+    /**
      * Cancela todas as requisições em voo no momento (P-06).
      */
     void cancelPendingRequests();

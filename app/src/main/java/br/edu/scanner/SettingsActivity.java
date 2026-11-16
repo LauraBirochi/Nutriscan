@@ -1,15 +1,11 @@
 package br.edu.scanner;
 
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -37,24 +33,7 @@ public class SettingsActivity extends BaseActivity {
         // Obter escala de fonte persistida
         currentFontIndex = FontScaleHelper.getFontScaleIndex(this);
 
-        View mainView = findViewById(R.id.main);
-        if (mainView != null) {
-            int initialPaddingLeft = mainView.getPaddingLeft();
-            int initialPaddingTop = mainView.getPaddingTop();
-            int initialPaddingRight = mainView.getPaddingRight();
-            int initialPaddingBottom = mainView.getPaddingBottom();
-
-            ViewCompat.setOnApplyWindowInsetsListener(mainView, (v, insets) -> {
-                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(
-                        initialPaddingLeft + systemBars.left,
-                        initialPaddingTop + systemBars.top,
-                        initialPaddingRight + systemBars.right,
-                        initialPaddingBottom + systemBars.bottom
-                );
-                return insets;
-            });
-        }
+        applySystemBarsPadding(findViewById(R.id.main), true);
 
         // Binding das Views
         buttonBack = findViewById(R.id.buttonBack);

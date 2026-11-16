@@ -4,13 +4,15 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
+import br.edu.scanner.presentation.history.HistoryActivity;
 
 public class MainActivity extends BaseActivity {
 
@@ -25,24 +27,7 @@ public class MainActivity extends BaseActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-        View mainView = findViewById(R.id.main);
-        if (mainView != null) {
-            int initialPaddingLeft = mainView.getPaddingLeft();
-            int initialPaddingTop = mainView.getPaddingTop();
-            int initialPaddingRight = mainView.getPaddingRight();
-            int initialPaddingBottom = mainView.getPaddingBottom();
-
-            ViewCompat.setOnApplyWindowInsetsListener(mainView, (v, insets) -> {
-                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(
-                        initialPaddingLeft + systemBars.left,
-                        initialPaddingTop + systemBars.top,
-                        initialPaddingRight + systemBars.right,
-                        initialPaddingBottom + systemBars.bottom
-                );
-                return insets;
-            });
-        }
+        applySystemBarsPadding(findViewById(R.id.main), true);
 
         // Binding das Views
         buttonScan = findViewById(R.id.buttonScan);
@@ -58,16 +43,17 @@ public class MainActivity extends BaseActivity {
             });
         }
 
-        // Ação do Botão HISTÓRICO
+        // Ação do Botão HISTÓRICO -> Abre a tela HistoryActivity
         if (buttonHistory != null) {
-            buttonHistory.setOnClickListener(v ->
-                    Toast.makeText(this, getString(R.string.history_opening), Toast.LENGTH_SHORT).show());
+            buttonHistory.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, HistoryActivity.class);
+                startActivity(intent);
+            });
         }
 
-        // Ação do Menu
+        // Ação do Menu Principal (BottomSheet informativo e educativo)
         if (iconMenu != null) {
-            iconMenu.setOnClickListener(v ->
-                    Toast.makeText(this, getString(R.string.menu_triggered), Toast.LENGTH_SHORT).show());
+            iconMenu.setOnClickListener(v -> showMainMenu());
         }
 
         // Ação de Configurações -> Abre a tela SettingsActivity
@@ -77,5 +63,54 @@ public class MainActivity extends BaseActivity {
                 startActivity(intent);
             });
         }
+    }
+
+    private void showMainMenu() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheetView = getLayoutInflater().inflate(R.layout.layout_main_menu_bottom_sheet, null);
+        dialog.setContentView(sheetView);
+
+        // Ação Fechar Superior
+        View btnClose = sheetView.findViewById(R.id.btnCloseMenu);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        // Ação Atalho Histórico
+        View itemHistory = sheetView.findViewById(R.id.itemMenuHistory);
+        if (itemHistory != null) {
+            itemHistory.setOnClickListener(v -> {
+                dialog.dismiss();
+                startActivity(new Intent(MainActivity.this, HistoryActivity.class));
+            });
+        }
+
+        // Ação Atalho Configurações
+        View itemSettings = sheetView.findViewById(R.id.itemMenuSettings);
+        if (itemSettings != null) {
+            itemSettings.setOnClickListener(v -> {
+                dialog.dismiss();
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+            });
+        }
+
+        // Ação Fechar Inferior
+        View btnBottomClose = sheetView.findViewById(R.id.btnBottomClose);
+        if (btnBottomClose != null) {
+            btnBottomClose.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        // Expande o BottomSheet automaticamente mantendo acessibilidade
+        dialog.setOnShowListener(d -> {
+            BottomSheetDialog bsd = (BottomSheetDialog) d;
+            FrameLayout bottomSheet = bsd.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+
+        dialog.show();
     }
 }

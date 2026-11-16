@@ -1,0 +1,9 @@
+{
+  "inherits": [
+    {
+      "path": "~/.gemini/config/plugins.json",
+      "exclude": ["claude-bughunter"]
+    }
+  ],
+  "entries": []
+}

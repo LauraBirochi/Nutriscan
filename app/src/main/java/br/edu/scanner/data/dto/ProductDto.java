@@ -2,11 +2,17 @@ package br.edu.scanner.data.dto;
 
 import com.google.gson.annotations.SerializedName;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * DTO para o objeto de produto retornado pelo Open Food Facts.
  */
 public class ProductDto {
+
+    private static final Pattern SERVING_SIZE_PATTERN =
+            Pattern.compile("(?i)(\\d+(?:[.,]\\d+)?)\\s*(g|ml|gr|gramas?|mililitros?)\\b");
 
     @SerializedName("code")
     private String code;
@@ -44,6 +50,12 @@ public class ProductDto {
     @SerializedName("image_front_url")
     private String imageFrontUrl;
 
+    @SerializedName("image_nutrition_url")
+    private String imageNutritionUrl;
+
+    @SerializedName("nutrient_levels")
+    private NutrientLevelsDto nutrientLevels;
+
     @SerializedName("categories")
     private String categories;
 
@@ -58,6 +70,45 @@ public class ProductDto {
 
     @SerializedName("quantity")
     private String quantity;
+
+    @SerializedName("nutrition_data_per")
+    private String nutritionDataPer;
+
+    @SerializedName("nutrition_data_prepared_per")
+    private String nutritionDataPreparedPer;
+
+    @SerializedName("serving_quantity")
+    private Double servingQuantity;
+
+    @SerializedName("serving_size")
+    private String servingSize;
+
+    public String getNutritionDataPer() {
+        return nutritionDataPer;
+    }
+
+    public String getNutritionDataPreparedPer() {
+        return nutritionDataPreparedPer;
+    }
+
+    public Double getResolvedServingQuantity() {
+        if (servingQuantity != null && servingQuantity > 0.1) {
+            return servingQuantity;
+        }
+        if (servingSize != null && !servingSize.trim().isEmpty()) {
+            Matcher m = SERVING_SIZE_PATTERN.matcher(servingSize);
+            if (m.find()) {
+                try {
+                    double val = Double.parseDouble(m.group(1).replace(',', '.'));
+                    if (val > 0.1) {
+                        return val;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return null;
+    }
 
     @SerializedName("nutriments")
     private NutrimentsDto nutriments;
@@ -112,6 +163,10 @@ public class ProductDto {
         return "";
     }
 
+    public List<String> getBrandsTags() {
+        return brandsTags;
+    }
+
     public String getImageUrl() {
         if (imageFrontUrl != null && !imageFrontUrl.trim().isEmpty()) {
             return imageFrontUrl;
@@ -151,16 +206,24 @@ public class ProductDto {
         return quantity;
     }
 
+    public String getImageNutritionUrl() {
+        return imageNutritionUrl;
+    }
+
+    public NutrientLevelsDto getNutrientLevels() {
+        return nutrientLevels;
+    }
+
     public NutrimentsDto getNutriments() {
+        if (nutriments != null) {
+            nutriments.setServingQuantityGrams(getResolvedServingQuantity());
+        }
         return nutriments;
     }
 
     public boolean hasValidNutrients() {
-        return nutriments != null && nutriments.hasAnyNutrient();
-    }
-
-    public boolean hasAnvisaNutrients() {
-        return nutriments != null && nutriments.hasAnvisaCoreNutrients();
+        NutrimentsDto nut = getNutriments();
+        return nut != null && nut.hasAnyNutrient();
     }
 
     public boolean hasNutriScore() {
@@ -170,48 +233,113 @@ public class ProductDto {
     }
 
     public boolean hasNovaGroup() {
-        return novaGroup != null && !novaGroup.trim().isEmpty();
+        if (novaGroup == null || novaGroup.trim().isEmpty()) return false;
+        String clean = novaGroup.trim().toLowerCase(Locale.ROOT);
+        if ("unknown".equals(clean) || "not-applicable".equals(clean)) return false;
+        // Aceita "1", "2", "3", "4" ou "1.0", "2.0", "3.0", "4.0"
+        return clean.matches("^[1-4](\\.0)?$");
     }
 
     /**
      * Retorna se o produto está plenamente classificado:
      * 1. Possui nome válido;
-     * 2. Possui a tríade de nutrientes essenciais para a ANVISA (açúcar, gordura saturada e sódio);
-     * 3. Possui pelo menos uma classificação global (Nutri-Score ou NOVA).
+     * 2. Possui nutrientes com substância para ANVISA (não apenas zeros fantasmas);
+     * 3. Possui Nutri-Score válido;
+     * 4. Possui NOVA group válido (1..4);
+     * 5. Possui contexto físico (volume, categorias ou base nutricional).
      */
     public boolean isFullyClassified() {
-        return hasValidName() && hasAnvisaNutrients() && (hasNutriScore() || hasNovaGroup());
+        return hasValidName()
+                && hasMeaningfulAnvisaNutrients()
+                && hasNutriScore()
+                && hasNovaGroup()
+                && hasPhysicalContext();
     }
 
     /**
-     * Mescla dados nutricionais e de classificação a partir de um registro irmão mais completo.
+     * Retorna true se há nutrientes da ANVISA com valores reais (não apenas zeros fantasmas).
+     */
+    public boolean hasMeaningfulAnvisaNutrients() {
+        NutrimentsDto nut = getNutriments();
+        return nut != null && nut.hasMeaningfulAnvisaNutrients();
+    }
+
+    /**
+     * Retorna true se há metadados suficientes para determinar se o produto é líquido ou sólido.
+     */
+    public boolean hasPhysicalContext() {
+        boolean hasCat = (categories != null && !categories.trim().isEmpty())
+                || (categoriesTags != null && !categoriesTags.isEmpty());
+        boolean hasVol = quantity != null && !quantity.trim().isEmpty();
+        boolean hasPer = (nutritionDataPer != null && !nutritionDataPer.trim().isEmpty())
+                || (nutritionDataPreparedPer != null && !nutritionDataPreparedPer.trim().isEmpty());
+        return hasCat || hasVol || hasPer;
+    }
+
+    /**
+     * Mescla dados nutricionais, metadados e de classificação a partir de um registro irmão mais completo.
      */
     public void mergeFromSibling(ProductDto sibling) {
         if (sibling == null) return;
 
+        // 1. Nome e Marca
         if (!hasValidName() && sibling.hasValidName()) {
             this.productName = sibling.getProductName();
         }
         if ((this.brands == null || this.brands.trim().isEmpty()) && sibling.getBrands() != null && !sibling.getBrands().isEmpty()) {
             this.brands = sibling.getBrands();
         }
-        // Se este produto não tiver os nutrientes da ANVISA e o irmão tiver, herda a tabela
-        if (!hasAnvisaNutrients() && sibling.hasAnvisaNutrients()) {
-            this.nutriments = sibling.getNutriments();
-        } else if (!hasValidNutrients() && sibling.hasValidNutrients()) {
-            this.nutriments = sibling.getNutriments();
+
+        // 2. Nutrientes Granulares (preservando contexto de porção de ambos os DTOs)
+        NutrimentsDto baseNutriments = this.getNutriments();
+        NutrimentsDto siblingNutriments = sibling.getNutriments();
+        if (baseNutriments == null) {
+            this.nutriments = siblingNutriments;
+        } else if (siblingNutriments != null) {
+            baseNutriments.mergeFrom(siblingNutriments);
         }
+
+        // 3. Classificações Internacionais
         if (!hasNutriScore() && sibling.hasNutriScore()) {
             this.nutriscoreGrade = sibling.getNutriscoreGrade();
         }
         if (!hasNovaGroup() && sibling.hasNovaGroup()) {
             this.novaGroup = sibling.getNovaGroup();
         }
+
+        // 4. Imagem
         if ((this.imageUrl == null || this.imageUrl.trim().isEmpty()) && sibling.getImageUrl() != null) {
             this.imageUrl = sibling.getImageUrl();
         }
+        if ((this.imageNutritionUrl == null || this.imageNutritionUrl.trim().isEmpty()) && sibling.getImageNutritionUrl() != null) {
+            this.imageNutritionUrl = sibling.getImageNutritionUrl();
+        }
+        if (this.nutrientLevels == null && sibling.getNutrientLevels() != null) {
+            this.nutrientLevels = sibling.getNutrientLevels();
+        }
+
+        // 5. Contexto Físico (Líquido vs Sólido) e Porção
         if ((this.categories == null || this.categories.trim().isEmpty()) && sibling.getCategories() != null) {
             this.categories = sibling.getCategories();
+        }
+        if ((this.categoriesTags == null || this.categoriesTags.isEmpty()) && sibling.getCategoriesTags() != null) {
+            this.categoriesTags = sibling.getCategoriesTags();
+        }
+        if ((this.quantity == null || this.quantity.trim().isEmpty()) && sibling.getQuantity() != null) {
+            this.quantity = sibling.getQuantity();
+        }
+        if ((this.nutritionDataPer == null || this.nutritionDataPer.trim().isEmpty()) && sibling.getNutritionDataPer() != null) {
+            this.nutritionDataPer = sibling.getNutritionDataPer();
+        }
+        if ((this.nutritionDataPreparedPer == null || this.nutritionDataPreparedPer.trim().isEmpty())
+                && sibling.getNutritionDataPreparedPer() != null) {
+            this.nutritionDataPreparedPer = sibling.getNutritionDataPreparedPer();
+        }
+        if ((this.servingQuantity == null || this.servingQuantity <= 0.1) && sibling.servingQuantity != null) {
+            this.servingQuantity = sibling.servingQuantity;
+        }
+        if ((this.servingSize == null || this.servingSize.trim().isEmpty()) && sibling.servingSize != null) {
+            this.servingSize = sibling.servingSize;
         }
     }
 }

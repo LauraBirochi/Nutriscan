@@ -38,4 +38,15 @@ public interface OpenFoodFactsApi {
             @Query("fields") String fields,
             @Query("page_size") int pageSize
     );
+
+    /**
+     * Busca estruturada de produtos na API v2 do Open Food Facts por categoria e marca.
+     */
+    @GET("api/v2/search")
+    Call<ProductSearchResponseDto> searchProductsV2(
+            @Query("categories_tags") String categoriesTags,
+            @Query("brands_tags") String brandsTags,
+            @Query("fields") String fields,
+            @Query("page_size") int pageSize
+    );
 }

@@ -39,26 +39,40 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
     private final AtomicBoolean isPaused = new AtomicBoolean(false);
 
     /**
+     * Número de detecções consecutivas necessárias para confirmar um código de barras 1D linear.
+     * Elimina leituras fantasmas (phantom reads) causadas por reflexos metálicos (glare) e curvatura em latas cilíndricas.
+     */
+    private static final int REQUIRED_CONSECUTIVE_FRAMES = 2;
+    private static final long CANDIDATE_TIMEOUT_MS = 800L;
+
+    private String lastCandidateBarcode = null;
+    private int consecutiveFrames = 0;
+    private long lastCandidateTimestamp = 0L;
+
+    BarcodeAnalyzer(@NonNull BarcodeScanner scanner, @NonNull BarcodeListener listener) {
+        this.scanner = scanner;
+        this.listener = listener;
+    }
+
+    /**
      * @param listener Callback que será invocado na Main Thread quando um código válido for detectado.
      */
     public BarcodeAnalyzer(@NonNull BarcodeListener listener) {
-        this.listener = listener;
+        this(createDefaultScanner(), listener);
+    }
 
+    private static BarcodeScanner createDefaultScanner() {
         // Restringir formatos melhora a latência de inferência por frame.
-        // Apenas formatos relevantes para produtos de consumo são incluídos.
+        // Apenas códigos de barras comerciais (EAN/UPC) são incluídos, evitando falsos disparos de QR Codes ou Code 128.
         BarcodeScannerOptions options = new BarcodeScannerOptions.Builder()
                 .setBarcodeFormats(
                         Barcode.FORMAT_EAN_13,
                         Barcode.FORMAT_EAN_8,
                         Barcode.FORMAT_UPC_A,
-                        Barcode.FORMAT_UPC_E,
-                        Barcode.FORMAT_CODE_128,
-                        Barcode.FORMAT_QR_CODE
+                        Barcode.FORMAT_UPC_E
                 )
                 .build();
-
-        // Reutiliza a mesma instância de scanner para toda a sessão (evita GC churn).
-        this.scanner = BarcodeScanning.getClient(options);
+        return BarcodeScanning.getClient(options);
     }
 
     @Override
@@ -97,13 +111,29 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
                         } else if (format == Barcode.FORMAT_EAN_8) {
                             isValid = EanValidator.isValidEan8(raw);
                         } else {
-                            isValid = EanValidator.isNumeric(raw) || format == Barcode.FORMAT_QR_CODE;
+                            isValid = EanValidator.isNumeric(raw);
                         }
 
-                        if (isValid && isPaused.compareAndSet(false, true)) {
-                            // Apenas o primeiro código válido dispara o listener.
-                            listener.onBarcodeDetected(raw, barcode.getFormat());
-                            break;
+                        if (!isValid) continue;
+
+                        synchronized (this) {
+                            long now = System.currentTimeMillis();
+                            if (raw.equals(lastCandidateBarcode) && (now - lastCandidateTimestamp) <= CANDIDATE_TIMEOUT_MS) {
+                                consecutiveFrames++;
+                            } else {
+                                lastCandidateBarcode = raw;
+                                consecutiveFrames = 1;
+                            }
+                            lastCandidateTimestamp = now;
+
+                            if (consecutiveFrames >= REQUIRED_CONSECUTIVE_FRAMES) {
+                                if (isPaused.compareAndSet(false, true)) {
+                                    lastCandidateBarcode = null;
+                                    consecutiveFrames = 0;
+                                    listener.onBarcodeDetected(raw, barcode.getFormat());
+                                    break;
+                                }
+                            }
                         }
                     }
                 })
@@ -119,14 +149,11 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
      * Pausa manualmente a análise de frames.
      */
     public void pause() {
-        isPaused.set(true);
-    }
-
-    /**
-     * Retorna se a análise de frames está pausada no momento.
-     */
-    public boolean isPaused() {
-        return isPaused.get();
+        synchronized (this) {
+            lastCandidateBarcode = null;
+            consecutiveFrames = 0;
+            isPaused.set(true);
+        }
     }
 
     /**
@@ -134,7 +161,12 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
      * Deve ser chamado pela Activity ao fechar o diálogo/resultado de escaneamento.
      */
     public void resume() {
-        isPaused.set(false);
+        synchronized (this) {
+            lastCandidateBarcode = null;
+            consecutiveFrames = 0;
+            lastCandidateTimestamp = 0L;
+            isPaused.set(false);
+        }
     }
 
     /**
