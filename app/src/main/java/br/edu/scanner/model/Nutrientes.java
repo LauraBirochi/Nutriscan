@@ -20,6 +20,8 @@ public class Nutrientes implements Serializable {
     private final boolean acucaresInformados;
     private final Boolean gordurasSaturadasInformadas;
     private final Boolean sodioInformado;
+    private final Boolean caloriasInformadas;
+    private final Boolean gordurasTotaisInformadas;
 
     public Nutrientes(
             double valorEnergeticoKcal,
@@ -33,7 +35,7 @@ public class Nutrientes implements Serializable {
     ) {
         this(valorEnergeticoKcal, acucaresTotaisG, acucaresAdicionadosG,
                 gordurasTotaisG, gordurasSaturadasG, sodioMg, proteinasG, fibrasG,
-                true, true, true, true);
+                true, true, true, true, true, true);
     }
 
     public Nutrientes(
@@ -49,6 +51,7 @@ public class Nutrientes implements Serializable {
     ) {
         this(valorEnergeticoKcal, acucaresTotaisG, acucaresAdicionadosG,
                 gordurasTotaisG, gordurasSaturadasG, sodioMg, proteinasG, fibrasG,
+                tabelaNutricionalPresente, tabelaNutricionalPresente,
                 tabelaNutricionalPresente, tabelaNutricionalPresente,
                 tabelaNutricionalPresente, tabelaNutricionalPresente);
     }
@@ -67,6 +70,28 @@ public class Nutrientes implements Serializable {
             boolean gordurasSaturadasInformadas,
             boolean sodioInformado
     ) {
+        this(valorEnergeticoKcal, acucaresTotaisG, acucaresAdicionadosG,
+                gordurasTotaisG, gordurasSaturadasG, sodioMg, proteinasG, fibrasG,
+                tabelaNutricionalPresente, acucaresInformados, gordurasSaturadasInformadas,
+                sodioInformado, null, null);
+    }
+
+    public Nutrientes(
+            double valorEnergeticoKcal,
+            double acucaresTotaisG,
+            double acucaresAdicionadosG,
+            double gordurasTotaisG,
+            double gordurasSaturadasG,
+            double sodioMg,
+            double proteinasG,
+            double fibrasG,
+            boolean tabelaNutricionalPresente,
+            boolean acucaresInformados,
+            boolean gordurasSaturadasInformadas,
+            boolean sodioInformado,
+            Boolean caloriasInformadas,
+            Boolean gordurasTotaisInformadas
+    ) {
         this.valorEnergeticoKcal = valorEnergeticoKcal;
         this.acucaresTotaisG = acucaresTotaisG;
         this.acucaresAdicionadosG = acucaresAdicionadosG;
@@ -79,6 +104,8 @@ public class Nutrientes implements Serializable {
         this.acucaresInformados = acucaresInformados;
         this.gordurasSaturadasInformadas = gordurasSaturadasInformadas;
         this.sodioInformado = sodioInformado;
+        this.caloriasInformadas = caloriasInformadas;
+        this.gordurasTotaisInformadas = gordurasTotaisInformadas;
     }
 
     public double getValorEnergeticoKcal() {
@@ -127,6 +154,17 @@ public class Nutrientes implements Serializable {
 
     public boolean isSodioInformado() {
         return sodioInformado != null ? sodioInformado : tabelaNutricionalPresente;
+    }
+
+    public boolean isCaloriasInformadas() {
+        return caloriasInformadas != null ? caloriasInformadas : tabelaNutricionalPresente;
+    }
+
+    public boolean isGordurasTotaisInformadas() {
+        if (gordurasTotaisInformadas != null) {
+            return gordurasTotaisInformadas;
+        }
+        return isGordurasSaturadasInformadas() || gordurasTotaisG > 0.0;
     }
 
     /**

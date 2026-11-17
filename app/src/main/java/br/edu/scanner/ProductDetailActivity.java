@@ -375,7 +375,7 @@ public class ProductDetailActivity extends BaseActivity {
                     R.color.status_neutral_bg, R.color.status_neutral_stroke,
                     R.color.status_neutral_text, R.color.status_neutral_accent,
                     R.drawable.ic_info_outline);
-            tvNutriscanClassification.setText("Classificação NutriScan não disponível para este produto.");
+            tvNutriscanClassification.setText("Classificação Nutri-Score não informada para este produto.");
             return;
         }
 
@@ -550,23 +550,34 @@ public class ProductDetailActivity extends BaseActivity {
         boolean hasData = ProductDetailViewModel.hasValidNutrients(nut);
 
         if (!hasData) {
-            tvCaloriesValue.setText("--");
-            tvSugarValue.setText("--");
-            tvFatValue.setText("--");
-            tvSodiumValue.setText("--");
+            renderNutrientField(tvCaloriesValue, false, null);
+            renderNutrientField(tvSugarValue, false, null);
+            renderNutrientField(tvFatValue, false, null);
+            renderNutrientField(tvSodiumValue, false, null);
             return;
         }
 
-        tvCaloriesValue.setText(String.format(Locale.getDefault(), "%.0f kcal", nut.getValorEnergeticoKcal()));
-        tvSugarValue.setText(nut.isAcucaresInformados()
-                ? String.format(Locale.getDefault(), "%.1fg", nut.getAcucaresTotaisG())
-                : "--");
-        tvFatValue.setText((!nut.isGordurasSaturadasInformadas() && nut.getGordurasTotaisG() == 0.0)
-                ? "--"
-                : String.format(Locale.getDefault(), "%.1fg", nut.getGordurasTotaisG()));
-        tvSodiumValue.setText(nut.isSodioInformado()
-                ? String.format(Locale.getDefault(), "%.0fmg", nut.getSodioMg())
-                : "--");
+        renderNutrientField(tvCaloriesValue, nut.isCaloriasInformadas(),
+                String.format(Locale.getDefault(), "%.0f kcal", nut.getValorEnergeticoKcal()));
+        renderNutrientField(tvSugarValue, nut.isAcucaresInformados(),
+                String.format(Locale.getDefault(), "%.1fg", nut.getAcucaresTotaisG()));
+        renderNutrientField(tvFatValue, nut.isGordurasTotaisInformadas(),
+                String.format(Locale.getDefault(), "%.1fg", nut.getGordurasTotaisG()));
+        renderNutrientField(tvSodiumValue, nut.isSodioInformado(),
+                String.format(Locale.getDefault(), "%.0fmg", nut.getSodioMg()));
+    }
+
+    private void renderNutrientField(@Nullable TextView field, boolean informed, @Nullable String formattedValue) {
+        if (field == null) {
+            return;
+        }
+        if (informed && formattedValue != null) {
+            field.setText(formattedValue);
+            field.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+        } else {
+            field.setText(getString(R.string.info_not_informed));
+            field.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
     }
 
     private void setupIngredients(Produto produto) {

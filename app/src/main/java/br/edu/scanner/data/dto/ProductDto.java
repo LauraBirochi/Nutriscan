@@ -305,6 +305,14 @@ public class ProductDto {
     }
 
     /**
+     * Retorna true se os dados essenciais para a rotulagem frontal (nome e nutrientes ANVISA) já estão disponíveis.
+     * Evita acionar buscas textuais lentas (/cgi/search.pl) quando falta apenas classificação complementar.
+     */
+    public boolean hasCriticalData() {
+        return hasValidName() && hasMeaningfulAnvisaNutrients();
+    }
+
+    /**
      * Retorna true se há nutrientes da ANVISA com valores reais (não apenas zeros fantasmas).
      */
     public boolean hasMeaningfulAnvisaNutrients() {

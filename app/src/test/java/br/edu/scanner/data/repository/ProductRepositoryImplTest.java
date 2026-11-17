@@ -2,6 +2,7 @@ package br.edu.scanner.data.repository;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -10,7 +11,9 @@ import com.google.gson.Gson;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import br.edu.scanner.data.api.OpenFoodFactsApi;
@@ -184,6 +187,222 @@ public class ProductRepositoryImplTest {
         assertFalse("Casca vazia não deve disparar onError", errorCalled.get());
         assertEquals("7891234567890", notFoundBarcode.get());
         assertNull("Casca vazia não deve poluir o cache L1", ProductRepositoryImpl.getFromCache("7891234567890"));
+    }
+
+    @Test
+    public void cascadeSkipsSlowLegacySearchWhenCriticalAnvisaDataAlreadyPresent() {
+        // Produto já possui nome e nutrientes ANVISA, mas falta nova_group
+        ProductResponseDto partialWithAnvisa = gson.fromJson(
+                "{\"status\": 1, \"product\": {" +
+                        "\"code\": \"7891000100103\"," +
+                        "\"product_name\": \"Biscoito Integral Teste\"," +
+                        "\"brands\": \"Marca Teste\"," +
+                        "\"brands_tags\": [\"marca-teste\"]," +
+                        "\"categories_tags\": [\"en:biscuits\"]," +
+                        "\"nutriscore_grade\": \"b\"," +
+                        "\"nutriments\": {\"sugars_100g\": 5.0, \"saturated-fat_100g\": 1.0, \"sodium_100g\": 0.2}" +
+                        "}}",
+                ProductResponseDto.class);
+
+        AtomicInteger v2Count = new AtomicInteger(0);
+        AtomicInteger legacyCount = new AtomicInteger(0);
+        AtomicReference<Produto> resultRef = new AtomicReference<>();
+
+        OpenFoodFactsApi fakeApi = new OpenFoodFactsApi() {
+            @Override
+            public Call<ProductResponseDto> getProduct(String barcode, String fields) {
+                return new SyncCall<>(partialWithAnvisa);
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProducts(String searchTerms, int searchSimple, String action, int json, String fields, int pageSize) {
+                legacyCount.incrementAndGet();
+                return new SyncCall<>(new ProductSearchResponseDto());
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+                v2Count.incrementAndGet();
+                assertTrue("Busca v2 deve respeitar page_size reduzido (<= 10)", pageSize <= 10);
+                return new SyncCall<>(new ProductSearchResponseDto());
+            }
+        };
+
+        ProductRepositoryImpl repo = new ProductRepositoryImpl(fakeApi);
+        repo.getProductByBarcode("7891000100103", new ProductCallback() {
+            @Override
+            public void onSuccess(Produto produto) {
+                resultRef.set(produto);
+            }
+
+            @Override
+            public void onNotFound(String barcode) {}
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
+
+        assertEquals("Deve executar busca estruturada v2", 1, v2Count.get());
+        assertEquals("Não deve cair para busca textual lenta quando dados ANVISA já estão presentes", 0, legacyCount.get());
+        assertNotNull("Deve entregar produto mesmo com novaGroup ausente", resultRef.get());
+        assertNull("NOVA continua nulo para UI exibir 'Não informada'", resultRef.get().getNovaGroup());
+    }
+
+    @Test
+    public void cascadeFailureOrTimeoutStillDeliversBaseProductAndUsesPartialCache() {
+        // Produto sem nutrientes e sem tags -> dispara busca textual lenta quando crítico falta
+        ProductResponseDto partialWithoutNutrients = gson.fromJson(
+                "{\"status\": 1, \"product\": {" +
+                        "\"code\": \"7891000222333\"," +
+                        "\"product_name\": \"Produto Sem Tabela\"," +
+                        "\"brands\": \"Marca Teste\"" +
+                        "}}",
+                ProductResponseDto.class);
+
+        AtomicInteger getProductCalls = new AtomicInteger(0);
+        AtomicInteger legacyCalls = new AtomicInteger(0);
+        AtomicReference<Produto> resultRef = new AtomicReference<>();
+        AtomicBoolean errorCalled = new AtomicBoolean(false);
+
+        OpenFoodFactsApi fakeApi = new OpenFoodFactsApi() {
+            @Override
+            public Call<ProductResponseDto> getProduct(String barcode, String fields) {
+                getProductCalls.incrementAndGet();
+                return new SyncCall<>(partialWithoutNutrients);
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProducts(String searchTerms, int searchSimple, String action, int json, String fields, int pageSize) {
+                legacyCalls.incrementAndGet();
+                return new FailingCall<>(new IOException("Timeout na busca em cascata"));
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+                return new FailingCall<>(new IOException("Timeout v2"));
+            }
+        };
+
+        ProductRepositoryImpl repo = new ProductRepositoryImpl(fakeApi);
+        ProductCallback callback = new ProductCallback() {
+            @Override
+            public void onSuccess(Produto produto) {
+                resultRef.set(produto);
+            }
+
+            @Override
+            public void onNotFound(String barcode) {}
+
+            @Override
+            public void onError(String errorMessage) {
+                errorCalled.set(true);
+            }
+        };
+
+        repo.getProductByBarcode("7891000222333", callback);
+
+        assertFalse("Timeout na cascata não deve gerar onError quando o produto base já existe", errorCalled.get());
+        assertNotNull("Deve entregar o produto base com campos nulos para 'Não informada'", resultRef.get());
+        assertEquals(1, getProductCalls.get());
+        assertEquals(1, legacyCalls.get());
+        assertNull("MEMORY_CACHE L1 principal não deve ser poluído com produto sem nutrientes",
+                ProductRepositoryImpl.getFromCache("7891000222333"));
+        assertTrue("Cache temporário de cascata esgotada deve evitar repetir buscas imediatas",
+                repo.hasCachedProduct("7891000222333"));
+
+        // Segunda leitura imediata do mesmo código não deve bater na rede novamente
+        resultRef.set(null);
+        repo.getProductByBarcode("7891000222333", callback);
+        assertNotNull(resultRef.get());
+        assertEquals("Segunda leitura deve ser atendida pelo cache temporário", 1, getProductCalls.get());
+        assertEquals(1, legacyCalls.get());
+    }
+
+    @Test
+    public void zeroBudgetSkipsCascadeImmediatelyAndDeliversPartialProduct() {
+        ProductResponseDto partialDto = gson.fromJson(
+                "{\"status\": 1, \"product\": {\"code\": \"7891000999888\", \"product_name\": \"Produto Rápido\"}}",
+                ProductResponseDto.class);
+
+        AtomicInteger searchCalls = new AtomicInteger(0);
+        AtomicReference<Produto> resultRef = new AtomicReference<>();
+
+        OpenFoodFactsApi fakeApi = new OpenFoodFactsApi() {
+            @Override
+            public Call<ProductResponseDto> getProduct(String barcode, String fields) {
+                return new SyncCall<>(partialDto);
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProducts(String searchTerms, int searchSimple, String action, int json, String fields, int pageSize) {
+                searchCalls.incrementAndGet();
+                return new SyncCall<>(new ProductSearchResponseDto());
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+                searchCalls.incrementAndGet();
+                return new SyncCall<>(new ProductSearchResponseDto());
+            }
+        };
+
+        ProductRepositoryImpl repo = new ProductRepositoryImpl(fakeApi, Runnable::run, Runnable::run, 0L);
+        repo.getProductByBarcode("7891000999888", new ProductCallback() {
+            @Override
+            public void onSuccess(Produto produto) {
+                resultRef.set(produto);
+            }
+
+            @Override
+            public void onNotFound(String barcode) {}
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
+
+        assertEquals("Com orçamento 0ms nenhuma busca extra deve ser disparada", 0, searchCalls.get());
+        assertNotNull(resultRef.get());
+        assertEquals("Produto Rápido", resultRef.get().getNome());
+    }
+
+    private static class FailingCall<T> implements Call<T> {
+        private final Throwable error;
+        private boolean executed = false;
+        private boolean canceled = false;
+
+        FailingCall(Throwable error) {
+            this.error = error;
+        }
+
+        @Override
+        public Response<T> execute() {
+            executed = true;
+            throw new RuntimeException(error);
+        }
+
+        @Override
+        public void enqueue(Callback<T> callback) {
+            executed = true;
+            callback.onFailure(this, error);
+        }
+
+        @Override
+        public boolean isExecuted() { return executed; }
+
+        @Override
+        public void cancel() { canceled = true; }
+
+        @Override
+        public boolean isCanceled() { return canceled; }
+
+        @Override
+        public Call<T> clone() { return new FailingCall<>(error); }
+
+        @Override
+        public Request request() { return new Request.Builder().url("https://world.openfoodfacts.org/").build(); }
+
+        @Override
+        public Timeout timeout() { return Timeout.NONE; }
     }
 
     private static class SyncCall<T> implements Call<T> {

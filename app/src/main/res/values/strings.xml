@@ -58,4 +58,7 @@
     <string name="vibration_off">Vibração ao escanear desativada</string>
     <string name="history_save_on">Gravação no histórico ativada</string>
     <string name="history_save_off">Gravação no histórico desativada</string>
+
+    <!-- ProductDetailActivity -->
+    <string name="info_not_informed">Não informada</string>
 </resources>

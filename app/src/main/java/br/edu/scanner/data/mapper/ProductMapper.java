@@ -134,6 +134,8 @@ public final class ProductMapper {
         boolean acucaresInformados = (dto.getSugars100g() != null || dto.getAddedSugars100g() != null);
         boolean gordurasSaturadasInformadas = (dto.getSaturatedFat100g() != null);
         boolean sodioInformado = (dto.getSodium100g() != null || dto.getSalt100g() != null);
+        boolean caloriasInformadas = (dto.getEnergyKcal100g() != null);
+        boolean gordurasTotaisInformadas = (dto.getFat100g() != null);
 
         double kcal = dto.getEnergyKcal100g() != null ? Math.max(0.0, dto.getEnergyKcal100g()) : 0.0;
         double acucaresTotais = dto.getSugars100g() != null ? Math.max(0.0, dto.getSugars100g()) : 0.0;
@@ -191,7 +193,9 @@ public final class ProductMapper {
                 presente,
                 acucaresInformados,
                 gordurasSaturadasInformadas,
-                sodioInformado
+                sodioInformado,
+                caloriasInformadas,
+                gordurasTotaisInformadas
         );
     }
 

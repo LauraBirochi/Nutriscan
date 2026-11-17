@@ -59,7 +59,7 @@ public class ProductDetailViewModel extends ViewModel {
         return "Confira a análise nutricional de " + produto.getNome() +
                 (produto.getMarca().isEmpty() ? "" : " (" + produto.getMarca() + ")") +
                 ":\n- Alertas ANVISA: " + (produto.possuiAlertasAnvisa() ? produto.getAlertas().size() : "Nenhum") +
-                "\n- NutriScore: " + (produto.getNutriScore() != null ? produto.getNutriScore() : "N/D") +
+                "\n- NutriScore: " + (produto.getNutriScore() != null ? produto.getNutriScore() : "Não informada") +
                 "\n- Código de barras: " + produto.getEan() +
                 "\n\nAnalisado via Nutriscan.";
     }

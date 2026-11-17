@@ -1,18 +1,28 @@
 package br.edu.scanner.data.repository;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 import br.edu.scanner.data.api.ApiClient;
 import br.edu.scanner.data.api.OpenFoodFactsApi;
@@ -22,13 +32,14 @@ import br.edu.scanner.data.dto.ProductResponseDto;
 import br.edu.scanner.data.dto.ProductSearchResponseDto;
 import br.edu.scanner.data.mapper.ProductMapper;
 import br.edu.scanner.model.Produto;
+import okio.Timeout;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
  * Implementação do repositório de produtos com tolerância a falhas, cache em memória L1,
- * suporte dual EAN-13 / UPC-A e reconsulta em cascata (Smart Sibling Fallback).
+ * suporte dual EAN-13 / UPC-A e reconsulta em cascata limitada por orçamento de tempo (Smart Sibling Fallback).
  */
 public class ProductRepositoryImpl implements ProductRepository {
 
@@ -42,33 +53,116 @@ public class ProductRepositoryImpl implements ProductRepository {
             "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
             "ingredients_text,ingredients_text_pt,ingredients_text_es,ingredients_text_en";
 
+    // Payload reduzido para busca em lote de irmãos (evita tráfego redundante de textos longos em 4 idiomas)
+    private static final String SIBLING_SEARCH_FIELDS =
+            "code,product_name,product_name_pt,product_name_en,product_name_es," +
+            "generic_name,generic_name_pt,generic_name_en,brands,brands_tags,image_url,image_front_url," +
+            "image_nutrition_url,nutrient_levels," +
+            "categories,categories_tags,quantity,serving_size,serving_quantity," +
+            "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
+            "ingredients_text,ingredients_text_pt";
+
+    private static final int SIBLING_PAGE_SIZE = 10;
+    private static final long DEFAULT_CASCADE_TIMEOUT_MS = 3500L;
+    private static final long MIN_CASCADE_REMAINING_MS = 300L;
+    private static final long EXHAUSTED_CASCADE_TTL_MS = 10 * 60 * 1000L; // 10 minutos
+
+    private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}");
+    private static final Pattern NON_ALNUM_PATTERN = Pattern.compile("[^a-z0-9\\s]");
+    private static final Pattern MULTI_SPACE_PATTERN = Pattern.compile("\\s+");
+
     private static final Set<String> STOPWORDS = new HashSet<>(Arrays.asList(
             "com", "sem", "para", "por", "das", "dos", "the", "and", "with", "for", "sabor", "tipo", "marca"
     ));
 
-    // P-04: Cache L1 em memória (LRU) thread-safe e desacoplado de APIs nativas do Android (Clean Architecture)
+    // P-04: Cache L1 em memória (LRU) thread-safe para produtos completos
     private static final int MEMORY_CACHE_SIZE = 50;
-    private static final java.util.Map<String, Produto> MEMORY_CACHE =
-            Collections.synchronizedMap(new java.util.LinkedHashMap<String, Produto>(MEMORY_CACHE_SIZE, 0.75f, true) {
+    private static final Map<String, Produto> MEMORY_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<String, Produto>(MEMORY_CACHE_SIZE, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(java.util.Map.Entry<String, Produto> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, Produto> eldest) {
                     return size() > MEMORY_CACHE_SIZE;
                 }
             });
 
+    // Cache de curta duração (TTL) para produtos que já esgotaram a cascata e saíram com campos parciais
+    private static final int EXHAUSTED_CACHE_SIZE = 30;
+    private static final Map<String, CachedPartialEntry> EXHAUSTED_CASCADE_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<String, CachedPartialEntry>(EXHAUSTED_CACHE_SIZE, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, CachedPartialEntry> eldest) {
+                    return size() > EXHAUSTED_CACHE_SIZE;
+                }
+            });
+
+    private static final class CachedPartialEntry {
+        final Produto produto;
+        final long expiresAtMs;
+
+        CachedPartialEntry(Produto produto, long expiresAtMs) {
+            this.produto = produto;
+            this.expiresAtMs = expiresAtMs;
+        }
+    }
+
     private static volatile ProductRepositoryImpl sInstance;
 
-    // P-06: Controle de requisições ativas para cancelamento no ciclo de vida
+    // P-06: Controle de requisições ativas e geração para cancelamento limpo no ciclo de vida
     private final List<Call<?>> activeCalls = new CopyOnWriteArrayList<>();
+    private final AtomicLong requestGeneration = new AtomicLong(0L);
 
     private final OpenFoodFactsApi api;
+    private final Executor cpuExecutor;
+    private final Executor callbackExecutor;
+    private final long cascadeTimeoutMs;
 
     private ProductRepositoryImpl() {
-        this(ApiClient.getApi());
+        this(
+                ApiClient.getApi(),
+                createBackgroundCpuExecutor(),
+                createMainThreadExecutor(),
+                DEFAULT_CASCADE_TIMEOUT_MS
+        );
     }
 
     public ProductRepositoryImpl(OpenFoodFactsApi api) {
+        this(api, Runnable::run, Runnable::run, DEFAULT_CASCADE_TIMEOUT_MS);
+    }
+
+    public ProductRepositoryImpl(
+            OpenFoodFactsApi api,
+            Executor cpuExecutor,
+            Executor callbackExecutor,
+            long cascadeTimeoutMs
+    ) {
         this.api = api;
+        this.cpuExecutor = cpuExecutor != null ? cpuExecutor : Runnable::run;
+        this.callbackExecutor = callbackExecutor != null ? callbackExecutor : Runnable::run;
+        this.cascadeTimeoutMs = cascadeTimeoutMs;
+    }
+
+    private static Executor createBackgroundCpuExecutor() {
+        return Executors.newFixedThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "NutriScan-CascadeCPU");
+            thread.setDaemon(true);
+            thread.setPriority(Thread.NORM_PRIORITY - 1);
+            return thread;
+        });
+    }
+
+    private static Executor createMainThreadExecutor() {
+        return runnable -> {
+            Looper mainLooper = Looper.getMainLooper();
+            if (mainLooper != null) {
+                if (mainLooper.getThread() == Thread.currentThread()) {
+                    runnable.run();
+                } else {
+                    new Handler(mainLooper).post(runnable);
+                }
+            } else {
+                runnable.run();
+            }
+        };
     }
 
     public static ProductRepositoryImpl getInstance() {
@@ -89,6 +183,7 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     public static void clearCache() {
         MEMORY_CACHE.clear();
+        EXHAUSTED_CASCADE_CACHE.clear();
     }
 
     @Override
@@ -101,33 +196,47 @@ public class ProductRepositoryImpl implements ProductRepository {
         String sanitizedBarcode = barcode.trim();
         if (sanitizedBarcode.isEmpty()) return null;
 
-        Produto cached = MEMORY_CACHE.get(sanitizedBarcode);
+        Produto cached = getFromMemoryOrPartialCache(sanitizedBarcode);
         if (cached == null && sanitizedBarcode.length() == 12) {
-            cached = MEMORY_CACHE.get("0" + sanitizedBarcode);
+            cached = getFromMemoryOrPartialCache("0" + sanitizedBarcode);
         } else if (cached == null && sanitizedBarcode.length() == 13 && sanitizedBarcode.startsWith("0")) {
-            cached = MEMORY_CACHE.get(sanitizedBarcode.substring(1));
+            cached = getFromMemoryOrPartialCache(sanitizedBarcode.substring(1));
         }
         return cached;
+    }
+
+    private static Produto getFromMemoryOrPartialCache(String key) {
+        Produto full = MEMORY_CACHE.get(key);
+        if (full != null) {
+            return full;
+        }
+        CachedPartialEntry partial = EXHAUSTED_CASCADE_CACHE.get(key);
+        if (partial != null) {
+            if (System.currentTimeMillis() <= partial.expiresAtMs) {
+                return partial.produto;
+            }
+            EXHAUSTED_CASCADE_CACHE.remove(key);
+        }
+        return null;
     }
 
     @Override
     public void getProductByBarcode(String barcode, ProductCallback callback) {
         if (barcode == null || barcode.trim().isEmpty()) {
             if (callback != null) {
-                callback.onError("Código de barras inválido ou vazio.");
+                callbackExecutor.execute(() -> callback.onError("Código de barras inválido ou vazio."));
             }
             return;
         }
 
         String sanitizedBarcode = barcode.trim();
 
-        // P-04: Verificação no Cache L1 de memória (zero latência de rede)
+        // P-04: Verificação no Cache L1 de memória e cache de cascata esgotada (zero latência de rede)
         Produto cached = findCachedProduct(sanitizedBarcode);
-
         if (cached != null) {
-            Log.d(TAG, "Cache L1 HIT para [" + sanitizedBarcode + "]");
+            Log.d(TAG, "Cache HIT para [" + sanitizedBarcode + "]");
             if (callback != null) {
-                callback.onSuccess(cached);
+                callbackExecutor.execute(() -> callback.onSuccess(cached));
             }
             return;
         }
@@ -148,11 +257,13 @@ public class ProductRepositoryImpl implements ProductRepository {
             fallbackBarcode = null;
         }
 
-        fetchProductWithFallback(sanitizedBarcode, primaryBarcode, fallbackBarcode, callback);
+        long callGeneration = requestGeneration.get();
+        fetchProductWithFallback(sanitizedBarcode, primaryBarcode, fallbackBarcode, callGeneration, callback);
     }
 
     @Override
     public void cancelPendingRequests() {
+        requestGeneration.incrementAndGet();
         for (Call<?> call : activeCalls) {
             if (!call.isCanceled()) {
                 call.cancel();
@@ -161,10 +272,15 @@ public class ProductRepositoryImpl implements ProductRepository {
         activeCalls.clear();
     }
 
+    private boolean isRequestCancelled(Call<?> call, long callGeneration) {
+        return (call != null && call.isCanceled()) || requestGeneration.get() != callGeneration;
+    }
+
     private void fetchProductWithFallback(
             String originalBarcode,
             String currentBarcode,
             String fallbackBarcode,
+            long callGeneration,
             ProductCallback callback
     ) {
         Call<ProductResponseDto> call = api.getProduct(currentBarcode, REQUEST_FIELDS);
@@ -177,8 +293,7 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Response<ProductResponseDto> response
             ) {
                 activeCalls.remove(call);
-                if (callback == null) return;
-                if (call.isCanceled()) return;
+                if (callback == null || isRequestCancelled(call, callGeneration)) return;
 
                 if (response.isSuccessful() && response.body() != null && response.body().isFound()) {
                     ProductDto productDto = response.body().getProduct();
@@ -186,22 +301,31 @@ public class ProductRepositoryImpl implements ProductRepository {
                             "', marca='" + productDto.getBrands() + "', categorias='" + productDto.getCategories() +
                             "', isFullyClassified=" + productDto.isFullyClassified());
 
-                    // Se faltar classificação completa (ANVISA, Nutri-Score, NOVA, nome ou contexto), tenta enriquecer com reconsulta em cascata
+                    // Se faltar classificação completa, aciona reconsulta em cascata com prazo máximo curto
                     if (!productDto.isFullyClassified()) {
-                        Log.i(TAG, "Produto [" + currentBarcode + "] sem classificação completa. Acionando reconsulta em cascata...");
-                        trySmartSiblingFallback(originalBarcode, currentBarcode, fallbackBarcode, productDto, callback);
+                        Log.i(TAG, "Produto [" + currentBarcode + "] incompleto. Acionando cascata limitada (" + cascadeTimeoutMs + "ms)...");
+                        trySmartSiblingFallback(originalBarcode, currentBarcode, fallbackBarcode, productDto, callGeneration, callback);
                     } else {
-                        deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, productDto, callback);
+                        deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, productDto, false, callGeneration, callback);
                     }
                 } else if (fallbackBarcode != null) {
                     Log.i(TAG, "Produto não encontrado para [" + currentBarcode + "]. Tentando fallback [" + fallbackBarcode + "]");
-                    fetchProductWithFallback(originalBarcode, fallbackBarcode, null, callback);
+                    fetchProductWithFallback(originalBarcode, fallbackBarcode, null, callGeneration, callback);
                 } else if (response.code() == 404 || (response.body() != null && !response.body().isFound())) {
                     Log.w(TAG, "Produto 404/Não Encontrado para [" + currentBarcode + "]");
-                    callback.onNotFound(originalBarcode);
+                    callbackExecutor.execute(() -> {
+                        if (!isRequestCancelled(null, callGeneration)) {
+                            callback.onNotFound(originalBarcode);
+                        }
+                    });
                 } else {
                     Log.e(TAG, "Erro HTTP " + response.code() + " para [" + currentBarcode + "]");
-                    callback.onError("Erro na resposta do servidor (HTTP " + response.code() + ").");
+                    int code = response.code();
+                    callbackExecutor.execute(() -> {
+                        if (!isRequestCancelled(null, callGeneration)) {
+                            callback.onError("Erro na resposta do servidor (HTTP " + code + ").");
+                        }
+                    });
                 }
             }
 
@@ -211,62 +335,72 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Throwable t
             ) {
                 activeCalls.remove(call);
-                if (callback == null) return;
-
-                if (call.isCanceled()) {
+                if (callback == null || isRequestCancelled(call, callGeneration)) {
                     Log.d(TAG, "Requisição cancelada para [" + currentBarcode + "]");
                     return;
                 }
 
                 if (fallbackBarcode != null) {
                     Log.w(TAG, "Falha de rede para [" + currentBarcode + "]. Tentando fallback [" + fallbackBarcode + "]");
-                    fetchProductWithFallback(originalBarcode, fallbackBarcode, null, callback);
+                    fetchProductWithFallback(originalBarcode, fallbackBarcode, null, callGeneration, callback);
                     return;
                 }
 
                 Log.e(TAG, "Erro na chamada da API para o código [" + currentBarcode + "]: " + t.getMessage(), t);
 
-                if (t instanceof IOException) {
-                    callback.onError("Falha de conexão: " + (t.getMessage() != null ? t.getMessage() : "Verifique sua rede."));
-                } else {
-                    callback.onError("Erro ao processar dados: " + t.getMessage());
-                }
+                String message = (t instanceof IOException)
+                        ? "Falha de conexão: " + (t.getMessage() != null ? t.getMessage() : "Verifique sua rede.")
+                        : "Erro ao processar dados: " + t.getMessage();
+                callbackExecutor.execute(() -> {
+                    if (!isRequestCancelled(null, callGeneration)) {
+                        callback.onError(message);
+                    }
+                });
             }
         });
     }
 
     /**
-     * Reconsulta em Cascata (Smart Sibling Fallback):
-     * Busca no catálogo do Open Food Facts outros registros do mesmo produto (irmãos canônicos)
-     * para herdar tabela nutricional e atributos completos quando o código escaneado estiver incompleto.
-     * Utiliza a API v2 estruturada como caminho preferencial quando há tags de categoria e marca,
-     * com fallback automático para a busca textual legada (cgi/search.pl).
+     * Reconsulta em Cascata com Orçamento de Tempo (Bounded Smart Sibling Fallback):
+     * Tenta completar campos ausentes em até {@code cascadeTimeoutMs} ms antes de entregar
+     * o produto para a UI (onde nulos serão exibidos como "Não informada").
+     * Evita travar o usuário na busca textual lenta (/cgi/search.pl) quando os dados essenciais
+     * (nome e nutrientes ANVISA) já estão disponíveis.
      */
     private void trySmartSiblingFallback(
             String originalBarcode,
             String currentBarcode,
             String fallbackBarcode,
             ProductDto baseProduct,
+            long callGeneration,
             ProductCallback callback
     ) {
+        long cascadeDeadlineMs = System.currentTimeMillis() + cascadeTimeoutMs;
+        if (cascadeTimeoutMs <= 0) {
+            deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, true, callGeneration, callback);
+            return;
+        }
+
         String brandTag = extractFirstTag(baseProduct.getBrandsTags());
         String categoryTag = extractLastSpecificTag(baseProduct.getCategoriesTags());
         String searchTerm = buildSearchTerm(baseProduct);
+        boolean allowSlowLegacySearch = !baseProduct.hasCriticalData();
 
         if (brandTag != null && categoryTag != null) {
             executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode, baseProduct,
-                    categoryTag, brandTag, searchTerm, true, callback);
+                    categoryTag, brandTag, searchTerm, allowSlowLegacySearch,
+                    cascadeDeadlineMs, callGeneration, callback);
             return;
         }
 
-        if (searchTerm == null || searchTerm.trim().isEmpty()) {
-            Log.w(TAG, "Cascata abortada: nenhum termo de busca pôde ser extraído do produto base.");
-            deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, callback);
+        if (allowSlowLegacySearch && searchTerm != null && !searchTerm.trim().isEmpty()) {
+            executeLegacySiblingSearch(originalBarcode, currentBarcode, fallbackBarcode, baseProduct,
+                    searchTerm, categoryTag, brandTag, cascadeDeadlineMs, callGeneration, callback);
             return;
         }
 
-        executeLegacySiblingSearch(originalBarcode, currentBarcode, fallbackBarcode, baseProduct,
-                searchTerm, categoryTag, brandTag, callback);
+        Log.i(TAG, "Cascata ignorada: dados essenciais já presentes ou sem tags para reconsulta rápida.");
+        deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, true, callGeneration, callback);
     }
 
     private void executeV2SiblingSearch(
@@ -278,15 +412,25 @@ public class ProductRepositoryImpl implements ProductRepository {
             String brandTag,
             String fallbackSearchTerm,
             boolean allowLegacyFallback,
+            long cascadeDeadlineMs,
+            long callGeneration,
             ProductCallback callback
     ) {
-        Log.i(TAG, "Executando reconsulta v2 para [" + currentBarcode + "] (cat=" + categoryTag + ", brand=" + brandTag + ")");
+        long remainingMs = cascadeDeadlineMs - System.currentTimeMillis();
+        if (remainingMs <= MIN_CASCADE_REMAINING_MS) {
+            Log.i(TAG, "Prazo da cascata atingido antes da busca v2. Entregando produto parcial com fallback.");
+            deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, true, callGeneration, callback);
+            return;
+        }
+
+        Log.i(TAG, "Executando reconsulta v2 para [" + currentBarcode + "] (cat=" + categoryTag + ", brand=" + brandTag + ", budget=" + remainingMs + "ms)");
         Call<ProductSearchResponseDto> searchCall = api.searchProductsV2(
                 categoryTag,
                 brandTag,
-                REQUEST_FIELDS,
-                25
+                SIBLING_SEARCH_FIELDS,
+                SIBLING_PAGE_SIZE
         );
+        applyRemainingTimeout(searchCall, remainingMs);
         activeCalls.add(searchCall);
 
         searchCall.enqueue(new Callback<ProductSearchResponseDto>() {
@@ -296,23 +440,33 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Response<ProductSearchResponseDto> response
             ) {
                 activeCalls.remove(call);
-                if (call.isCanceled()) return;
+                if (isRequestCancelled(call, callGeneration)) return;
 
-                boolean mergedAny = false;
-                if (response.isSuccessful() && response.body() != null && response.body().getProducts() != null) {
-                    mergedAny = mergeCompatibleSiblings(baseProduct, response.body().getProducts());
-                }
+                List<ProductDto> candidates = (response.isSuccessful() && response.body() != null)
+                        ? response.body().getProducts()
+                        : null;
 
-                if ((!mergedAny || !baseProduct.isFullyClassified())
-                        && allowLegacyFallback
-                        && fallbackSearchTerm != null
-                        && !fallbackSearchTerm.trim().isEmpty()) {
-                    executeLegacySiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
-                            baseProduct, fallbackSearchTerm, null, null, callback);
-                    return;
-                }
+                cpuExecutor.execute(() -> {
+                    if (isRequestCancelled(call, callGeneration)) return;
 
-                deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, callback);
+                    boolean mergedAny = mergeCompatibleSiblings(baseProduct, candidates);
+                    long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+
+                    if ((!mergedAny || !baseProduct.isFullyClassified())
+                            && allowLegacyFallback
+                            && !baseProduct.hasCriticalData()
+                            && timeLeft > MIN_CASCADE_REMAINING_MS
+                            && fallbackSearchTerm != null
+                            && !fallbackSearchTerm.trim().isEmpty()) {
+                        executeLegacySiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
+                                baseProduct, fallbackSearchTerm, null, null,
+                                cascadeDeadlineMs, callGeneration, callback);
+                        return;
+                    }
+
+                    deliverProductNow(originalBarcode, currentBarcode, fallbackBarcode,
+                            baseProduct, true, callGeneration, callback);
+                });
             }
 
             @Override
@@ -321,14 +475,21 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Throwable t
             ) {
                 activeCalls.remove(call);
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Falha na reconsulta v2: " + t.getMessage());
+                if (isRequestCancelled(call, callGeneration)) return;
+                Log.w(TAG, "Reconsulta v2 finalizada sem dados (" + t.getMessage() + ").");
 
-                if (allowLegacyFallback && fallbackSearchTerm != null && !fallbackSearchTerm.trim().isEmpty()) {
+                long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+                if (allowLegacyFallback
+                        && !baseProduct.hasCriticalData()
+                        && timeLeft > MIN_CASCADE_REMAINING_MS
+                        && fallbackSearchTerm != null
+                        && !fallbackSearchTerm.trim().isEmpty()) {
                     executeLegacySiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
-                            baseProduct, fallbackSearchTerm, null, null, callback);
+                            baseProduct, fallbackSearchTerm, null, null,
+                            cascadeDeadlineMs, callGeneration, callback);
                 } else {
-                    deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, callback);
+                    deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode,
+                            baseProduct, true, callGeneration, callback);
                 }
             }
         });
@@ -342,17 +503,27 @@ public class ProductRepositoryImpl implements ProductRepository {
             String searchTerm,
             String fallbackCategoryTag,
             String fallbackBrandTag,
+            long cascadeDeadlineMs,
+            long callGeneration,
             ProductCallback callback
     ) {
-        Log.i(TAG, "Executando reconsulta textual para [" + currentBarcode + "] com termo: \"" + searchTerm + "\"");
+        long remainingMs = cascadeDeadlineMs - System.currentTimeMillis();
+        if (remainingMs <= MIN_CASCADE_REMAINING_MS) {
+            Log.i(TAG, "Prazo da cascata atingido antes da busca textual. Entregando produto parcial.");
+            deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, true, callGeneration, callback);
+            return;
+        }
+
+        Log.i(TAG, "Executando reconsulta textual para [" + currentBarcode + "] (budget=" + remainingMs + "ms)");
         Call<ProductSearchResponseDto> searchCall = api.searchProducts(
                 searchTerm,
                 1,
                 "process",
                 1,
-                REQUEST_FIELDS,
-                25
+                SIBLING_SEARCH_FIELDS,
+                SIBLING_PAGE_SIZE
         );
+        applyRemainingTimeout(searchCall, remainingMs);
         activeCalls.add(searchCall);
 
         searchCall.enqueue(new Callback<ProductSearchResponseDto>() {
@@ -362,20 +533,28 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Response<ProductSearchResponseDto> response
             ) {
                 activeCalls.remove(call);
-                if (call.isCanceled()) return;
+                if (isRequestCancelled(call, callGeneration)) return;
 
-                if (response.isSuccessful() && response.body() != null && response.body().getProducts() != null) {
-                    mergeCompatibleSiblings(baseProduct, response.body().getProducts());
-                } else {
-                    Log.w(TAG, "Resposta de busca textual vazia ou indisponível (HTTP " + response.code() + ").");
-                    if (fallbackCategoryTag != null || fallbackBrandTag != null) {
+                List<ProductDto> candidates = (response.isSuccessful() && response.body() != null)
+                        ? response.body().getProducts()
+                        : null;
+
+                if (candidates == null && (fallbackCategoryTag != null && fallbackBrandTag != null)) {
+                    long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+                    if (timeLeft > MIN_CASCADE_REMAINING_MS) {
                         executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
-                                baseProduct, fallbackCategoryTag, fallbackBrandTag, null, false, callback);
+                                baseProduct, fallbackCategoryTag, fallbackBrandTag, null, false,
+                                cascadeDeadlineMs, callGeneration, callback);
                         return;
                     }
                 }
 
-                deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, callback);
+                cpuExecutor.execute(() -> {
+                    if (isRequestCancelled(call, callGeneration)) return;
+                    mergeCompatibleSiblings(baseProduct, candidates);
+                    deliverProductNow(originalBarcode, currentBarcode, fallbackBarcode,
+                            baseProduct, true, callGeneration, callback);
+                });
             }
 
             @Override
@@ -384,17 +563,34 @@ public class ProductRepositoryImpl implements ProductRepository {
                     @NonNull Throwable t
             ) {
                 activeCalls.remove(call);
-                if (call.isCanceled()) return;
-                Log.w(TAG, "Falha na chamada da reconsulta textual: " + t.getMessage());
+                if (isRequestCancelled(call, callGeneration)) return;
+                Log.w(TAG, "Reconsulta textual finalizada sem dados (" + t.getMessage() + ").");
 
-                if (fallbackCategoryTag != null || fallbackBrandTag != null) {
+                long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+                if (fallbackCategoryTag != null && fallbackBrandTag != null && timeLeft > MIN_CASCADE_REMAINING_MS) {
                     executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
-                            baseProduct, fallbackCategoryTag, fallbackBrandTag, null, false, callback);
+                            baseProduct, fallbackCategoryTag, fallbackBrandTag, null, false,
+                            cascadeDeadlineMs, callGeneration, callback);
                     return;
                 }
-                deliverSuccess(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, callback);
+                deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode,
+                        baseProduct, true, callGeneration, callback);
             }
         });
+    }
+
+    private void applyRemainingTimeout(Call<?> call, long remainingMs) {
+        if (call == null || remainingMs <= 0) {
+            return;
+        }
+        try {
+            Timeout timeout = call.timeout();
+            if (timeout != null && timeout != Timeout.NONE) {
+                timeout.timeout(remainingMs, TimeUnit.MILLISECONDS);
+            }
+        } catch (Exception ignored) {
+            // Ignora mocks de Call sem timeout mutável
+        }
     }
 
     private boolean mergeCompatibleSiblings(ProductDto baseProduct, List<ProductDto> siblings) {
@@ -448,8 +644,6 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     /**
      * Verifica se o irmão candidato realmente pertence à mesma variante do produto base.
-     * Exige compatibilidade de marca (quando disponível), sobreposição mínima de tokens
-     * significativos do nome e ausência de divergência em palavras-chave críticas de linha/sabor.
      */
     public static boolean isCompatibleSibling(ProductDto base, ProductDto candidate) {
         if (base == null || candidate == null) return false;
@@ -459,14 +653,12 @@ public class ProductRepositoryImpl implements ProductRepository {
         String candName = normalizeText(candidate.getProductName());
         if (baseName.isEmpty() || candName.isEmpty()) return false;
 
-        // 1. Validação de marca quando ambos informam marca
         String baseBrand = normalizeText(base.getBrands());
         String candBrand = normalizeText(candidate.getBrands());
         if (!baseBrand.isEmpty() && !candBrand.isEmpty() && !hasBrandOverlap(baseBrand, candBrand)) {
             return false;
         }
 
-        // 2. Palavras-chave críticas que NUNCA podem divergir entre base e irmão
         String[] criticalTokens = {
                 "zero", "diet", "light", "sugar free", "sem acucar",
                 "ultra", "pipeline", "mango", "loco", "punch", "strawberry",
@@ -482,7 +674,6 @@ public class ProductRepositoryImpl implements ProductRepository {
             }
         }
 
-        // 3. Sobreposição mínima de ao menos um token significativo do nome
         return hasSignificantNameOverlap(baseName, candName);
     }
 
@@ -519,7 +710,7 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     private static Set<String> extractTokens(String normalizedText, int minLength) {
         Set<String> tokens = new HashSet<>();
-        for (String part : normalizedText.split("\\s+")) {
+        for (String part : MULTI_SPACE_PATTERN.split(normalizedText)) {
             if (part.length() >= minLength && !STOPWORDS.contains(part)) {
                 tokens.add(part);
             }
@@ -529,12 +720,11 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     private static String normalizeText(String input) {
         if (input == null) return "";
-        String normalized = java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFD);
-        normalized = normalized.replaceAll("\\p{M}", ""); // Remove acentos
+        String normalized = Normalizer.normalize(input, Normalizer.Form.NFD);
+        normalized = DIACRITICS_PATTERN.matcher(normalized).replaceAll("");
         normalized = normalized.toLowerCase(Locale.ROOT);
-        // Remove pontuações e plurais comuns
-        normalized = normalized.replaceAll("[^a-z0-9\\s]", " ");
-        return normalized.replaceAll("\\s+", " ").trim();
+        normalized = NON_ALNUM_PATTERN.matcher(normalized).replaceAll(" ");
+        return MULTI_SPACE_PATTERN.matcher(normalized).replaceAll(" ").trim();
     }
 
     /**
@@ -591,13 +781,33 @@ public class ProductRepositoryImpl implements ProductRepository {
         return null;
     }
 
-    private void deliverSuccess(
+    private void deliverSuccessAsync(
             String originalBarcode,
             String currentBarcode,
             String fallbackBarcode,
             ProductDto productDto,
+            boolean cascadeAttempted,
+            long callGeneration,
             ProductCallback callback
     ) {
+        cpuExecutor.execute(() -> {
+            if (isRequestCancelled(null, callGeneration)) return;
+            deliverProductNow(originalBarcode, currentBarcode, fallbackBarcode,
+                    productDto, cascadeAttempted, callGeneration, callback);
+        });
+    }
+
+    private void deliverProductNow(
+            String originalBarcode,
+            String currentBarcode,
+            String fallbackBarcode,
+            ProductDto productDto,
+            boolean cascadeAttempted,
+            long callGeneration,
+            ProductCallback callback
+    ) {
+        if (isRequestCancelled(null, callGeneration)) return;
+
         // Rejeita registros "casca vazia" (status: 1 sem nome válido, sem nutrientes e sem classificações)
         if (!productDto.hasValidName()
                 && !productDto.hasValidNutrients()
@@ -605,7 +815,11 @@ public class ProductRepositoryImpl implements ProductRepository {
                 && !productDto.hasNovaGroup()) {
             Log.w(TAG, "Registro casca vazia rejeitado para [" + currentBarcode + "]");
             if (callback != null) {
-                callback.onNotFound(originalBarcode);
+                callbackExecutor.execute(() -> {
+                    if (!isRequestCancelled(null, callGeneration)) {
+                        callback.onNotFound(originalBarcode);
+                    }
+                });
             }
             return;
         }
@@ -613,18 +827,34 @@ public class ProductRepositoryImpl implements ProductRepository {
         Produto produto = ProductMapper.toDomain(productDto);
 
         // P-04 / Proteção do Cache L1:
-        // Só grava no cache se o produto possuir dados nutricionais válidos
-        // Produtos degradados por falha temporária de rede continuam exigindo nova busca
+        // Só grava no MEMORY_CACHE se o produto possuir dados nutricionais válidos.
+        // Produtos que esgotaram a cascata e permaneceram parciais vão para o cache temporário (TTL)
+        // para não repetir chamadas caras em re-escaneamentos imediatos.
         if (produto.hasDadosNutricionais()) {
             MEMORY_CACHE.put(originalBarcode, produto);
             MEMORY_CACHE.put(currentBarcode, produto);
+            EXHAUSTED_CASCADE_CACHE.remove(originalBarcode);
+            EXHAUSTED_CASCADE_CACHE.remove(currentBarcode);
             if (fallbackBarcode != null) {
                 MEMORY_CACHE.put(fallbackBarcode, produto);
+                EXHAUSTED_CASCADE_CACHE.remove(fallbackBarcode);
+            }
+        } else if (cascadeAttempted) {
+            long expiresAt = System.currentTimeMillis() + EXHAUSTED_CASCADE_TTL_MS;
+            CachedPartialEntry partialEntry = new CachedPartialEntry(produto, expiresAt);
+            EXHAUSTED_CASCADE_CACHE.put(originalBarcode, partialEntry);
+            EXHAUSTED_CASCADE_CACHE.put(currentBarcode, partialEntry);
+            if (fallbackBarcode != null) {
+                EXHAUSTED_CASCADE_CACHE.put(fallbackBarcode, partialEntry);
             }
         }
 
         if (callback != null) {
-            callback.onSuccess(produto);
+            callbackExecutor.execute(() -> {
+                if (!isRequestCancelled(null, callGeneration)) {
+                    callback.onSuccess(produto);
+                }
+            });
         }
     }
 }

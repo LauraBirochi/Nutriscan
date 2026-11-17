@@ -472,4 +472,24 @@ public class ProductMapperTest {
         assertFalse(produtoEmpty.hasIngredientes());
         assertNull(produtoEmpty.getIngredientes());
     }
+
+    @Test
+    public void testMissingCaloriesAndTotalFatFlagsAreDistinguishedFromZero() {
+        String json = "{\n" +
+                "  \"code\": \"7891000555666\",\n" +
+                "  \"product_name\": \"Produto Parcial\",\n" +
+                "  \"nutriments\": {\n" +
+                "    \"sugars_100g\": 12.0\n" +
+                "  }\n" +
+                "}";
+        ProductDto dto = gson.fromJson(json, ProductDto.class);
+        Produto produto = ProductMapper.toDomain(dto);
+
+        assertNotNull(produto);
+        Nutrientes nut = produto.getNutrientes();
+        assertTrue(nut.isAcucaresInformados());
+        assertFalse("Calorias omitidas devem ser false para UI exibir 'Não informada'", nut.isCaloriasInformadas());
+        assertFalse("Gorduras totais omitidas devem ser false para UI exibir 'Não informada'", nut.isGordurasTotaisInformadas());
+        assertFalse(nut.isSodioInformado());
+    }
 }
