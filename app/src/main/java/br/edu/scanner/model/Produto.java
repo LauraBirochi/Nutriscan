@@ -24,6 +24,7 @@ public class Produto implements Serializable {
     private final boolean liquido;
     private final Nutrientes nutrientes;
     private final List<Alerta> alertas;
+    private final String ingredientes;
     private volatile long scannedAt;
 
     public Produto(
@@ -38,7 +39,7 @@ public class Produto implements Serializable {
             Nutrientes nutrientes,
             List<Alerta> alertas
     ) {
-        this(ean, nome, marca, imageUrl, null, categoria, nutriScore, novaGroup, liquido, nutrientes, alertas);
+        this(ean, nome, marca, imageUrl, null, categoria, nutriScore, novaGroup, liquido, nutrientes, alertas, null);
     }
 
     public Produto(
@@ -54,6 +55,23 @@ public class Produto implements Serializable {
             Nutrientes nutrientes,
             List<Alerta> alertas
     ) {
+        this(ean, nome, marca, imageUrl, imageNutritionUrl, categoria, nutriScore, novaGroup, liquido, nutrientes, alertas, null);
+    }
+
+    public Produto(
+            String ean,
+            String nome,
+            String marca,
+            String imageUrl,
+            String imageNutritionUrl,
+            String categoria,
+            String nutriScore,
+            String novaGroup,
+            boolean liquido,
+            Nutrientes nutrientes,
+            List<Alerta> alertas,
+            String ingredientes
+    ) {
         this.ean = Objects.requireNonNull(ean, "EAN não pode ser nulo");
         this.nome = (nome != null && !nome.isEmpty()) ? nome : "Produto sem nome";
         this.marca = (marca != null) ? marca : "";
@@ -65,6 +83,7 @@ public class Produto implements Serializable {
         this.liquido = liquido;
         this.nutrientes = nutrientes;
         this.alertas = (alertas != null) ? Collections.unmodifiableList(alertas) : Collections.emptyList();
+        this.ingredientes = (ingredientes != null && !ingredientes.trim().isEmpty()) ? ingredientes.trim() : null;
         this.scannedAt = System.currentTimeMillis();
     }
 
@@ -114,6 +133,14 @@ public class Produto implements Serializable {
 
     public List<Alerta> getAlertas() {
         return alertas;
+    }
+
+    public String getIngredientes() {
+        return ingredientes;
+    }
+
+    public boolean hasIngredientes() {
+        return ingredientes != null && !ingredientes.trim().isEmpty();
     }
 
     /**

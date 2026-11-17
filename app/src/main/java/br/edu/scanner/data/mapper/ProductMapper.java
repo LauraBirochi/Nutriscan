@@ -51,6 +51,7 @@ public final class ProductMapper {
         String categoria = dto.getCategories();
         String nutriScore = dto.hasNutriScore() ? dto.getNutriscoreGrade().trim().toUpperCase(Locale.ROOT) : null;
         String novaGroup = dto.hasNovaGroup() ? normalizeNovaGroup(dto.getNovaGroup()) : null;
+        String ingredientes = dto.getResolvedIngredientsText();
 
         return new Produto(
                 ean,
@@ -63,7 +64,8 @@ public final class ProductMapper {
                 novaGroup,
                 ehLiquido,
                 nutrientes,
-                alertas
+                alertas,
+                ingredientes
         );
     }
 

@@ -433,4 +433,43 @@ public class ProductMapperTest {
         assertEquals(1.5, nut.getSodioMg(), 0.01);
         assertFalse(produto.possuiAlertasAnvisa());
     }
+
+    @Test
+    public void testIngredientsTextMappingAndLanguagePriority() {
+        // Prioriza ingredients_text_pt sobre ingredients_text genérico
+        String jsonPt = "{\n" +
+                "  \"code\": \"7891000100103\",\n" +
+                "  \"product_name\": \"Biscoito\",\n" +
+                "  \"ingredients_text\": \"Wheat flour, sugar, vegetable oil\",\n" +
+                "  \"ingredients_text_pt\": \"Farinha de trigo, açúcar, óleo vegetal\"\n" +
+                "}";
+        ProductDto dtoPt = gson.fromJson(jsonPt, ProductDto.class);
+        Produto produtoPt = ProductMapper.toDomain(dtoPt);
+        assertNotNull(produtoPt);
+        assertTrue(produtoPt.hasIngredientes());
+        assertEquals("Farinha de trigo, açúcar, óleo vegetal", produtoPt.getIngredientes());
+
+        // Fallback para ingredients_text se ingredients_text_pt estiver ausente
+        String jsonEn = "{\n" +
+                "  \"code\": \"7891000100103\",\n" +
+                "  \"product_name\": \"Biscoito Importado\",\n" +
+                "  \"ingredients_text\": \"Wheat flour, sugar, salt\"\n" +
+                "}";
+        ProductDto dtoEn = gson.fromJson(jsonEn, ProductDto.class);
+        Produto produtoEn = ProductMapper.toDomain(dtoEn);
+        assertNotNull(produtoEn);
+        assertTrue(produtoEn.hasIngredientes());
+        assertEquals("Wheat flour, sugar, salt", produtoEn.getIngredientes());
+
+        // Produto sem ingredientes
+        String jsonEmpty = "{\n" +
+                "  \"code\": \"7891000100103\",\n" +
+                "  \"product_name\": \"Produto sem Ingredientes\"\n" +
+                "}";
+        ProductDto dtoEmpty = gson.fromJson(jsonEmpty, ProductDto.class);
+        Produto produtoEmpty = ProductMapper.toDomain(dtoEmpty);
+        assertNotNull(produtoEmpty);
+        assertFalse(produtoEmpty.hasIngredientes());
+        assertNull(produtoEmpty.getIngredientes());
+    }
 }

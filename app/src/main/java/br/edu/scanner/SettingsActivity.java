@@ -15,7 +15,6 @@ public class SettingsActivity extends BaseActivity {
     private MaterialSwitch switchDarkMode;
     private MaterialSwitch switchVibrate;
     private MaterialSwitch switchHistory;
-    private MaterialSwitch switchExpirationNotification;
 
     private Button buttonFontDecrease;
     private Button buttonFontIncrease;
@@ -40,7 +39,6 @@ public class SettingsActivity extends BaseActivity {
         switchDarkMode = findViewById(R.id.switchDarkMode);
         switchVibrate = findViewById(R.id.switchVibrate);
         switchHistory = findViewById(R.id.switchHistory);
-        switchExpirationNotification = findViewById(R.id.switchExpirationNotification);
 
         buttonFontDecrease = findViewById(R.id.buttonFontDecrease);
         buttonFontIncrease = findViewById(R.id.buttonFontIncrease);
@@ -120,13 +118,6 @@ public class SettingsActivity extends BaseActivity {
             switchHistory.setChecked(PreferencesHelper.isHistoryEnabled(this));
             switchHistory.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 PreferencesHelper.setHistoryEnabled(this, isChecked);
-            });
-        }
-
-        if (switchExpirationNotification != null) {
-            switchExpirationNotification.setChecked(PreferencesHelper.isExpirationNotificationEnabled(this));
-            switchExpirationNotification.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                PreferencesHelper.setExpirationNotificationEnabled(this, isChecked);
             });
         }
     }

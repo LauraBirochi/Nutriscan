@@ -83,6 +83,18 @@ public class ProductDto {
     @SerializedName("serving_size")
     private String servingSize;
 
+    @SerializedName("ingredients_text")
+    private String ingredientsText;
+
+    @SerializedName("ingredients_text_pt")
+    private String ingredientsTextPt;
+
+    @SerializedName("ingredients_text_es")
+    private String ingredientsTextEs;
+
+    @SerializedName("ingredients_text_en")
+    private String ingredientsTextEn;
+
     public String getNutritionDataPer() {
         return nutritionDataPer;
     }
@@ -240,6 +252,42 @@ public class ProductDto {
         return clean.matches("^[1-4](\\.0)?$");
     }
 
+    public String getIngredientsText() {
+        return ingredientsText;
+    }
+
+    public String getIngredientsTextPt() {
+        return ingredientsTextPt;
+    }
+
+    public String getIngredientsTextEs() {
+        return ingredientsTextEs;
+    }
+
+    public String getIngredientsTextEn() {
+        return ingredientsTextEn;
+    }
+
+    public String getResolvedIngredientsText() {
+        if (ingredientsTextPt != null && !ingredientsTextPt.trim().isEmpty()) {
+            return ingredientsTextPt.trim();
+        }
+        if (ingredientsText != null && !ingredientsText.trim().isEmpty()) {
+            return ingredientsText.trim();
+        }
+        if (ingredientsTextEs != null && !ingredientsTextEs.trim().isEmpty()) {
+            return ingredientsTextEs.trim();
+        }
+        if (ingredientsTextEn != null && !ingredientsTextEn.trim().isEmpty()) {
+            return ingredientsTextEn.trim();
+        }
+        return null;
+    }
+
+    public boolean hasIngredients() {
+        return getResolvedIngredientsText() != null;
+    }
+
     /**
      * Retorna se o produto está plenamente classificado:
      * 1. Possui nome válido;
@@ -340,6 +388,11 @@ public class ProductDto {
         }
         if ((this.servingSize == null || this.servingSize.trim().isEmpty()) && sibling.servingSize != null) {
             this.servingSize = sibling.servingSize;
+        }
+
+        // 6. Ingredientes
+        if (!hasIngredients() && sibling.hasIngredients()) {
+            this.ingredientsText = sibling.getResolvedIngredientsText();
         }
     }
 }

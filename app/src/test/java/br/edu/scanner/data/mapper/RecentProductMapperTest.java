@@ -15,6 +15,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class RecentProductMapperTest {
 
@@ -58,6 +59,29 @@ public class RecentProductMapperTest {
         assertEquals(1700000000000L, domainRestored.getScannedAt());
         assertEquals(1, domainRestored.getAlertas().size());
         assertEquals(120.0, domainRestored.getNutrientes().getValorEnergeticoKcal(), 0.001);
+        assertNull(domainRestored.getIngredientes());
+        assertFalse(domainRestored.hasIngredientes());
+
+        // Teste com ingredientes informados
+        Produto produtoComIngredientes = new Produto(
+                "7891000100103",
+                "Biscoito Teste",
+                "Marca Teste",
+                "http://example.com/front.jpg",
+                "http://example.com/nutrition.jpg",
+                "Biscoitos",
+                "d",
+                "4",
+                false,
+                nutrientes,
+                alertas,
+                "Farinha de trigo, açúcar, cacau"
+        );
+        RecentProductEntity entityComIngr = RecentProductMapper.toEntity(produtoComIngredientes);
+        assertEquals("Farinha de trigo, açúcar, cacau", entityComIngr.getIngredientes());
+        Produto restored = RecentProductMapper.toDomain(entityComIngr);
+        assertEquals("Farinha de trigo, açúcar, cacau", restored.getIngredientes());
+        assertTrue(restored.hasIngredientes());
     }
 
     @Test

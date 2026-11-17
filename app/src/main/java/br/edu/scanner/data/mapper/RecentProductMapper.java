@@ -35,6 +35,7 @@ public final class RecentProductMapper {
                 produto.isLiquido(),
                 produto.getNutrientes(),
                 produto.getAlertas(),
+                produto.getIngredientes(),
                 false,
                 timestamp
         );
@@ -56,7 +57,8 @@ public final class RecentProductMapper {
                 entity.getNovaGroup(),
                 entity.isLiquido(),
                 entity.getNutrientes(),
-                entity.getAlertas()
+                entity.getAlertas(),
+                entity.getIngredientes()
         );
         produto.setScannedAt(entity.getScannedAt());
         return produto;

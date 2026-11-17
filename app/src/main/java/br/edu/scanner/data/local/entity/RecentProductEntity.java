@@ -52,6 +52,9 @@ public class RecentProductEntity {
     @ColumnInfo(name = "alertas")
     private List<Alerta> alertas;
 
+    @ColumnInfo(name = "ingredientes")
+    private String ingredientes;
+
     @ColumnInfo(name = "auditado_via_rotulo_oficial")
     private boolean auditadoViaRotuloOficial;
 
@@ -70,6 +73,7 @@ public class RecentProductEntity {
             boolean liquido,
             Nutrientes nutrientes,
             List<Alerta> alertas,
+            String ingredientes,
             boolean auditadoViaRotuloOficial,
             long scannedAt
     ) {
@@ -84,8 +88,28 @@ public class RecentProductEntity {
         this.liquido = liquido;
         this.nutrientes = nutrientes;
         this.alertas = alertas;
+        this.ingredientes = ingredientes;
         this.auditadoViaRotuloOficial = auditadoViaRotuloOficial;
         this.scannedAt = scannedAt;
+    }
+
+    @androidx.room.Ignore
+    public RecentProductEntity(
+            @NonNull String ean,
+            String nome,
+            String marca,
+            String imageUrl,
+            String imageNutritionUrl,
+            String categoria,
+            String nutriScore,
+            String novaGroup,
+            boolean liquido,
+            Nutrientes nutrientes,
+            List<Alerta> alertas,
+            boolean auditadoViaRotuloOficial,
+            long scannedAt
+    ) {
+        this(ean, nome, marca, imageUrl, imageNutritionUrl, categoria, nutriScore, novaGroup, liquido, nutrientes, alertas, null, auditadoViaRotuloOficial, scannedAt);
     }
 
     @NonNull
@@ -175,6 +199,14 @@ public class RecentProductEntity {
 
     public void setAlertas(List<Alerta> alertas) {
         this.alertas = alertas;
+    }
+
+    public String getIngredientes() {
+        return ingredientes;
+    }
+
+    public void setIngredientes(String ingredientes) {
+        this.ingredientes = ingredientes;
     }
 
     public boolean isAuditadoViaRotuloOficial() {

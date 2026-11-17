@@ -569,18 +569,124 @@
             </RelativeLayout>
         </LinearLayout>
 
-        <!-- 7. BOTÃO DE AÇÃO INFERIOR VERDE -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAlternatives"
+        <!-- 7. LISTA DE INGREDIENTES (CARD EXPANSÍVEL) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardIngredients"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:text="VER ALTERNATIVAS SAUDÁVEIS"
-            android:textAllCaps="true"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            app:backgroundTint="#00A859"
-            app:cornerRadius="8dp" />
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            app:cardBackgroundColor="@color/bg_card"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/divider_color"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Header com afordância de toque para expandir/recolher -->
+                <LinearLayout
+                    android:id="@+id/layoutIngredientsHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="52dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_info_outline"
+                        app:tint="@color/brand_primary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvIngredientsTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Lista de Ingredientes"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvIngredientsSubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Em ordem decrescente de quantidade"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivIngredientsChevron"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:contentDescription="Expandir ou recolher lista de ingredientes"
+                        android:src="@drawable/ic_expand_more"
+                        app:tint="@color/text_secondary" />
+                </LinearLayout>
+
+                <!-- Divisor discreto entre cabeçalho e corpo -->
+                <View
+                    android:id="@+id/dividerIngredients"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider_color"
+                    android:visibility="visible" />
+
+                <!-- Conteúdo do card com o texto dos ingredientes -->
+                <LinearLayout
+                    android:id="@+id/layoutIngredientsContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="16dp"
+                    android:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvIngredientsText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingExtra="3sp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        tools:text="Farinha de trigo enriquecida com ferro e ácido fólico, açúcar, óleo vegetal, cacau em pó, sal, fermentos químicos e emulsificante lecitina de soja." />
+
+                    <TextView
+                        android:id="@+id/tvIngredientsTip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/scan_frame"
+                        android:backgroundTint="@color/bg_card_inner"
+                        android:padding="10dp"
+                        android:text="Dica: Pela norma RDC 727/2022 da ANVISA, os ingredientes que aparecem primeiro na lista são os que existem em maior proporção no alimento."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

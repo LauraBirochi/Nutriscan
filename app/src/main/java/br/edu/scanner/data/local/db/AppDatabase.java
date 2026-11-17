@@ -13,7 +13,7 @@ import br.edu.scanner.data.local.entity.RecentProductEntity;
 /**
  * Banco de dados Room central da aplicação NutriScan.
  */
-@Database(entities = {RecentProductEntity.class}, version = 1, exportSchema = false)
+@Database(entities = {RecentProductEntity.class}, version = 2, exportSchema = false)
 @TypeConverters({Converters.class})
 public abstract class AppDatabase extends RoomDatabase {
 

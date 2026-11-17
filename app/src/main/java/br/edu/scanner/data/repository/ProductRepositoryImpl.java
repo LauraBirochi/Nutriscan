@@ -39,7 +39,8 @@ public class ProductRepositoryImpl implements ProductRepository {
             "generic_name,generic_name_pt,generic_name_en,brands,brands_tags,image_url,image_front_url," +
             "image_nutrition_url,nutrient_levels," +
             "categories,categories_tags,quantity,serving_size,serving_quantity," +
-            "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments";
+            "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
+            "ingredients_text,ingredients_text_pt,ingredients_text_es,ingredients_text_en";
 
     private static final Set<String> STOPWORDS = new HashSet<>(Arrays.asList(
             "com", "sem", "para", "por", "das", "dos", "the", "and", "with", "for", "sabor", "tipo", "marca"

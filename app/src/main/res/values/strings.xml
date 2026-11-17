@@ -58,6 +58,4 @@
     <string name="vibration_off">Vibração ao escanear desativada</string>
     <string name="history_save_on">Gravação no histórico ativada</string>
     <string name="history_save_off">Gravação no histórico desativada</string>
-    <string name="expiration_alert_on">Aviso de expiração ativado</string>
-    <string name="expiration_alert_off">Aviso de expiração desativado</string>
 </resources>

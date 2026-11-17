@@ -31,7 +31,6 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.Locale;
@@ -84,10 +83,17 @@ public class ProductDetailActivity extends BaseActivity {
     private TextView tvSugarValue;
     private TextView tvFatValue;
     private TextView tvSodiumValue;
-    private MaterialButton btnAlternatives;
 
     private TextView tvAnvisaPositiveText;
     private ImageView ivAnvisaPositiveIcon;
+
+    private MaterialCardView cardIngredients;
+    private LinearLayout layoutIngredientsHeader;
+    private ImageView ivIngredientsChevron;
+    private View dividerIngredients;
+    private LinearLayout layoutIngredientsContent;
+    private TextView tvIngredientsText;
+    private boolean isIngredientsExpanded = true;
 
     private ProductDetailViewModel viewModel;
 
@@ -175,10 +181,16 @@ public class ProductDetailActivity extends BaseActivity {
         tvSugarValue = findViewById(R.id.tvSugarValue);
         tvFatValue = findViewById(R.id.tvFatValue);
         tvSodiumValue = findViewById(R.id.tvSodiumValue);
-        btnAlternatives = findViewById(R.id.btnAlternatives);
 
         tvAnvisaPositiveText = findViewById(R.id.tvAnvisaPositiveText);
         ivAnvisaPositiveIcon = findViewById(R.id.ivAnvisaPositiveIcon);
+
+        cardIngredients = findViewById(R.id.cardIngredients);
+        layoutIngredientsHeader = findViewById(R.id.layoutIngredientsHeader);
+        ivIngredientsChevron = findViewById(R.id.ivIngredientsChevron);
+        dividerIngredients = findViewById(R.id.dividerIngredients);
+        layoutIngredientsContent = findViewById(R.id.layoutIngredientsContent);
+        tvIngredientsText = findViewById(R.id.tvIngredientsText);
     }
 
     private void renderProduct(Produto produtoAtual) {
@@ -206,6 +218,9 @@ public class ProductDetailActivity extends BaseActivity {
 
         // 6. Tabela Nutricional
         setupNutritionalValues(produtoAtual.getNutrientes());
+
+        // 7. Lista de Ingredientes
+        setupIngredients(produtoAtual);
     }
 
     private void setupProductImage(String imageUrl) {
@@ -554,6 +569,37 @@ public class ProductDetailActivity extends BaseActivity {
                 : "--");
     }
 
+    private void setupIngredients(Produto produto) {
+        if (cardIngredients == null || tvIngredientsText == null) {
+            return;
+        }
+
+        if (produto != null && produto.hasIngredientes()) {
+            tvIngredientsText.setText(produto.getIngredientes());
+        } else {
+            tvIngredientsText.setText("Lista de ingredientes não informada pelo fabricante na base de dados pública.");
+        }
+
+        View.OnClickListener toggleListener = v -> toggleIngredientsExpansion();
+        if (layoutIngredientsHeader != null) {
+            layoutIngredientsHeader.setOnClickListener(toggleListener);
+        }
+        cardIngredients.setOnClickListener(toggleListener);
+    }
+
+    private void toggleIngredientsExpansion() {
+        isIngredientsExpanded = !isIngredientsExpanded;
+        if (layoutIngredientsContent != null) {
+            layoutIngredientsContent.setVisibility(isIngredientsExpanded ? View.VISIBLE : View.GONE);
+        }
+        if (dividerIngredients != null) {
+            dividerIngredients.setVisibility(isIngredientsExpanded ? View.VISIBLE : View.GONE);
+        }
+        if (ivIngredientsChevron != null) {
+            ivIngredientsChevron.animate().rotation(isIngredientsExpanded ? 0f : 180f).setDuration(200).start();
+        }
+    }
+
     private void setupListeners() {
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> navigateBack());
@@ -568,12 +614,6 @@ public class ProductDetailActivity extends BaseActivity {
 
         if (btnShare != null) {
             btnShare.setOnClickListener(v -> shareProduct());
-        }
-
-        if (btnAlternatives != null) {
-            btnAlternatives.setOnClickListener(v -> {
-                Toast.makeText(this, "Buscando alternativas mais saudáveis...", Toast.LENGTH_SHORT).show();
-            });
         }
     }
 
