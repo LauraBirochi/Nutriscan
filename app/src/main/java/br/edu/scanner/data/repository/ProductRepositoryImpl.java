@@ -62,14 +62,23 @@ public class ProductRepositoryImpl implements ProductRepository {
             "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
             "ingredients_text,ingredients_text_pt";
 
-    private static final int SIBLING_PAGE_SIZE = 10;
-    private static final long DEFAULT_CASCADE_TIMEOUT_MS = 3500L;
+    private static final int SIBLING_PAGE_SIZE = 15;
+    private static final long DEFAULT_CASCADE_TIMEOUT_MS = 6000L;
     private static final long MIN_CASCADE_REMAINING_MS = 300L;
     private static final long EXHAUSTED_CASCADE_TTL_MS = 10 * 60 * 1000L; // 10 minutos
+    private static final String V2_SORT_BY = "unique_scans_n";
 
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}");
     private static final Pattern NON_ALNUM_PATTERN = Pattern.compile("[^a-z0-9\\s]");
     private static final Pattern MULTI_SPACE_PATTERN = Pattern.compile("\\s+");
+
+    private static final Set<String> GENERIC_ROOT_CATEGORIES = new HashSet<>(Arrays.asList(
+            "en:beverages",
+            "en:beverages-and-beverages-preparations",
+            "en:foods",
+            "en:plant-based-foods-and-beverages",
+            "en:plant-based-foods"
+    ));
 
     private static final Set<String> STOPWORDS = new HashSet<>(Arrays.asList(
             "com", "sem", "para", "por", "das", "dos", "the", "and", "with", "for", "sabor", "tipo", "marca"
@@ -381,12 +390,12 @@ public class ProductRepositoryImpl implements ProductRepository {
             return;
         }
 
-        String brandTag = extractFirstTag(baseProduct.getBrandsTags());
-        String categoryTag = extractLastSpecificTag(baseProduct.getCategoriesTags());
+        String brandTag = extractBestBrandTag(baseProduct);
+        String categoryTag = extractBestCategoryTag(baseProduct.getCategoriesTags());
         String searchTerm = buildSearchTerm(baseProduct);
         boolean allowSlowLegacySearch = !baseProduct.hasCriticalData();
 
-        if (brandTag != null && categoryTag != null) {
+        if (brandTag != null) {
             executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode, baseProduct,
                     categoryTag, brandTag, searchTerm, allowSlowLegacySearch,
                     cascadeDeadlineMs, callGeneration, callback);
@@ -399,7 +408,7 @@ public class ProductRepositoryImpl implements ProductRepository {
             return;
         }
 
-        Log.i(TAG, "Cascata ignorada: dados essenciais já presentes ou sem tags para reconsulta rápida.");
+        Log.i(TAG, "Cascata ignorada: dados essenciais já presentes ou sem tags de marca para reconsulta v2.");
         deliverSuccessAsync(originalBarcode, currentBarcode, fallbackBarcode, baseProduct, true, callGeneration, callback);
     }
 
@@ -427,6 +436,7 @@ public class ProductRepositoryImpl implements ProductRepository {
         Call<ProductSearchResponseDto> searchCall = api.searchProductsV2(
                 categoryTag,
                 brandTag,
+                V2_SORT_BY,
                 SIBLING_SEARCH_FIELDS,
                 SIBLING_PAGE_SIZE
         );
@@ -451,6 +461,20 @@ public class ProductRepositoryImpl implements ProductRepository {
 
                     boolean mergedAny = mergeCompatibleSiblings(baseProduct, candidates);
                     long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+
+                    // Se a busca com categoria específica não preencheu Nutri-Score/NOVA/dados críticos,
+                    // amplia na própria API v2 filtrando apenas pela marca (ordenado por popularidade).
+                    boolean stillNeedsKeyClassification = !baseProduct.hasNutriScore()
+                            || !baseProduct.hasNovaGroup()
+                            || !baseProduct.hasCriticalData();
+                    if (categoryTag != null
+                            && stillNeedsKeyClassification
+                            && timeLeft > MIN_CASCADE_REMAINING_MS) {
+                        executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
+                                baseProduct, null, brandTag, fallbackSearchTerm, allowLegacyFallback,
+                                cascadeDeadlineMs, callGeneration, callback);
+                        return;
+                    }
 
                     if ((!mergedAny || !baseProduct.isFullyClassified())
                             && allowLegacyFallback
@@ -479,6 +503,12 @@ public class ProductRepositoryImpl implements ProductRepository {
                 Log.w(TAG, "Reconsulta v2 finalizada sem dados (" + t.getMessage() + ").");
 
                 long timeLeft = cascadeDeadlineMs - System.currentTimeMillis();
+                if (categoryTag != null && timeLeft > MIN_CASCADE_REMAINING_MS) {
+                    executeV2SiblingSearch(originalBarcode, currentBarcode, fallbackBarcode,
+                            baseProduct, null, brandTag, fallbackSearchTerm, allowLegacyFallback,
+                            cascadeDeadlineMs, callGeneration, callback);
+                    return;
+                }
                 if (allowLegacyFallback
                         && !baseProduct.hasCriticalData()
                         && timeLeft > MIN_CASCADE_REMAINING_MS
@@ -625,14 +655,39 @@ public class ProductRepositoryImpl implements ProductRepository {
         return true;
     }
 
-    private static String extractFirstTag(List<String> tags) {
-        if (tags == null || tags.isEmpty()) return null;
-        String first = tags.get(0);
-        return (first != null && !first.trim().isEmpty()) ? first.trim() : null;
+    private static String extractBestBrandTag(ProductDto dto) {
+        if (dto == null) return null;
+        List<String> tags = dto.getBrandsTags();
+        if (tags != null && !tags.isEmpty()) {
+            for (String tag : tags) {
+                if (tag != null && !tag.trim().isEmpty()) {
+                    return tag.trim().toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+        String rawBrands = dto.getBrands();
+        if (rawBrands != null && !rawBrands.trim().isEmpty()) {
+            String primaryBrand = rawBrands.split(",")[0];
+            String normalized = normalizeText(primaryBrand).replace(" ", "-");
+            if (!normalized.isEmpty()) {
+                return normalized;
+            }
+        }
+        return null;
     }
 
-    private static String extractLastSpecificTag(List<String> tags) {
+    private static String extractBestCategoryTag(List<String> tags) {
         if (tags == null || tags.isEmpty()) return null;
+        // Prefere tag padronizada em inglês mais específica para maximizar matches no catálogo global
+        for (int i = tags.size() - 1; i >= 0; i--) {
+            String tag = tags.get(i);
+            if (tag != null) {
+                String clean = tag.trim().toLowerCase(Locale.ROOT);
+                if (clean.startsWith("en:") && !GENERIC_ROOT_CATEGORIES.contains(clean)) {
+                    return clean;
+                }
+            }
+        }
         for (int i = tags.size() - 1; i >= 0; i--) {
             String tag = tags.get(i);
             if (tag != null && !tag.trim().isEmpty()) {

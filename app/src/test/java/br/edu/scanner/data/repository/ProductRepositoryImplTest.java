@@ -156,7 +156,7 @@ public class ProductRepositoryImplTest {
             }
 
             @Override
-            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String sortBy, String fields, int pageSize) {
                 return new SyncCall<>(new ProductSearchResponseDto());
             }
         };
@@ -221,9 +221,10 @@ public class ProductRepositoryImplTest {
             }
 
             @Override
-            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String sortBy, String fields, int pageSize) {
                 v2Count.incrementAndGet();
-                assertTrue("Busca v2 deve respeitar page_size reduzido (<= 10)", pageSize <= 10);
+                assertEquals("unique_scans_n", sortBy);
+                assertTrue("Busca v2 deve respeitar page_size reduzido (<= 15)", pageSize <= 15);
                 return new SyncCall<>(new ProductSearchResponseDto());
             }
         };
@@ -242,7 +243,7 @@ public class ProductRepositoryImplTest {
             public void onError(String errorMessage) {}
         });
 
-        assertEquals("Deve executar busca estruturada v2", 1, v2Count.get());
+        assertEquals("Deve executar busca v2 por categoria+marca e ampliar apenas por marca", 2, v2Count.get());
         assertEquals("Não deve cair para busca textual lenta quando dados ANVISA já estão presentes", 0, legacyCount.get());
         assertNotNull("Deve entregar produto mesmo com novaGroup ausente", resultRef.get());
         assertNull("NOVA continua nulo para UI exibir 'Não informada'", resultRef.get().getNovaGroup());
@@ -278,7 +279,7 @@ public class ProductRepositoryImplTest {
             }
 
             @Override
-            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String sortBy, String fields, int pageSize) {
                 return new FailingCall<>(new IOException("Timeout v2"));
             }
         };
@@ -340,7 +341,7 @@ public class ProductRepositoryImplTest {
             }
 
             @Override
-            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String fields, int pageSize) {
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String sortBy, String fields, int pageSize) {
                 searchCalls.incrementAndGet();
                 return new SyncCall<>(new ProductSearchResponseDto());
             }
@@ -363,6 +364,74 @@ public class ProductRepositoryImplTest {
         assertEquals("Com orçamento 0ms nenhuma busca extra deve ser disparada", 0, searchCalls.get());
         assertNotNull(resultRef.get());
         assertEquals("Produto Rápido", resultRef.get().getNome());
+    }
+
+    @Test
+    public void cocaCola200mlRetrievesNutriScoreFromBrandFallbackWhenCategoryIsMissingOrLocal() {
+        // Caso real observado no OFF Brasil: Coca-Cola 200ml com nome e açúcar cadastrados,
+        // nutriscore_grade "unknown", brands_tags com maiúsculas e categories_tags ausente.
+        ProductResponseDto coca200ml = gson.fromJson(
+                "{\"status\": 1, \"product\": {" +
+                        "\"code\": \"7894900010534\"," +
+                        "\"product_name\": \"Refrigerante Coca-Cola Original 200ml\"," +
+                        "\"brands\": \"Coca-Cola\"," +
+                        "\"brands_tags\": [\"Coca-Cola\"]," +
+                        "\"nutriscore_grade\": \"unknown\"," +
+                        "\"quantity\": \"200ml\"," +
+                        "\"nutriments\": {\"energy-kcal_100g\": 42.5, \"sugars_100g\": 10.5}" +
+                        "}}",
+                ProductResponseDto.class);
+
+        ProductSearchResponseDto canonicalSearchResponse = gson.fromJson(
+                "{\"products\": [" +
+                        "{\"code\": \"7894900010015\", \"product_name\": \"Coca Cola LT 350ml\", " +
+                        "\"brands\": \"Coca-Cola\", \"nutriscore_grade\": \"e\", \"nova_group\": \"4\", " +
+                        "\"quantity\": \"350 ml\"}" +
+                        "]}",
+                ProductSearchResponseDto.class);
+
+        AtomicReference<String> capturedBrandTag = new AtomicReference<>();
+        AtomicReference<String> capturedCategoryTag = new AtomicReference<>("UNSET");
+        AtomicReference<Produto> resultRef = new AtomicReference<>();
+
+        OpenFoodFactsApi fakeApi = new OpenFoodFactsApi() {
+            @Override
+            public Call<ProductResponseDto> getProduct(String barcode, String fields) {
+                return new SyncCall<>(coca200ml);
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProducts(String searchTerms, int searchSimple, String action, int json, String fields, int pageSize) {
+                return new SyncCall<>(new ProductSearchResponseDto());
+            }
+
+            @Override
+            public Call<ProductSearchResponseDto> searchProductsV2(String categoriesTags, String brandsTags, String sortBy, String fields, int pageSize) {
+                capturedCategoryTag.set(categoriesTags);
+                capturedBrandTag.set(brandsTags);
+                return new SyncCall<>(canonicalSearchResponse);
+            }
+        };
+
+        ProductRepositoryImpl repo = new ProductRepositoryImpl(fakeApi);
+        repo.getProductByBarcode("7894900010534", new ProductCallback() {
+            @Override
+            public void onSuccess(Produto produto) {
+                resultRef.set(produto);
+            }
+
+            @Override
+            public void onNotFound(String barcode) {}
+
+            @Override
+            public void onError(String errorMessage) {}
+        });
+
+        assertNull("Sem categories_tags deve buscar na v2 apenas por marca", capturedCategoryTag.get());
+        assertEquals("Tag de marca deve ser normalizada em minúsculas", "coca-cola", capturedBrandTag.get());
+        assertNotNull(resultRef.get());
+        assertEquals("Deve recuperar Nutri-Score E do irmão canônico", "E", resultRef.get().getNutriScore());
+        assertEquals("Deve recuperar NOVA 4 do irmão canônico", "4", resultRef.get().getNovaGroup());
     }
 
     private static class FailingCall<T> implements Call<T> {

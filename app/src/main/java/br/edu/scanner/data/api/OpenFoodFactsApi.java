@@ -46,6 +46,7 @@ public interface OpenFoodFactsApi {
     Call<ProductSearchResponseDto> searchProductsV2(
             @Query("categories_tags") String categoriesTags,
             @Query("brands_tags") String brandsTags,
+            @Query("sort_by") String sortBy,
             @Query("fields") String fields,
             @Query("page_size") int pageSize
     );

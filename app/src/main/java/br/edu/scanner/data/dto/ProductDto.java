@@ -180,10 +180,23 @@ public class ProductDto {
     }
 
     public String getImageUrl() {
-        if (imageFrontUrl != null && !imageFrontUrl.trim().isEmpty()) {
-            return imageFrontUrl;
+        String url = (imageFrontUrl != null && !imageFrontUrl.trim().isEmpty()) ? imageFrontUrl : imageUrl;
+        return sanitizeImageUrl(url);
+    }
+
+    public String getImageNutritionUrl() {
+        return sanitizeImageUrl(imageNutritionUrl);
+    }
+
+    private static String sanitizeImageUrl(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return null;
         }
-        return imageUrl;
+        String clean = url.trim();
+        if (clean.startsWith("http://")) {
+            return "https://" + clean.substring(7);
+        }
+        return clean;
     }
 
     public String getCategories() {
@@ -218,10 +231,6 @@ public class ProductDto {
         return quantity;
     }
 
-    public String getImageNutritionUrl() {
-        return imageNutritionUrl;
-    }
-
     public NutrientLevelsDto getNutrientLevels() {
         return nutrientLevels;
     }
@@ -239,9 +248,9 @@ public class ProductDto {
     }
 
     public boolean hasNutriScore() {
-        return nutriscoreGrade != null
-                && !"unknown".equalsIgnoreCase(nutriscoreGrade)
-                && !"not-applicable".equalsIgnoreCase(nutriscoreGrade);
+        if (nutriscoreGrade == null) return false;
+        String clean = nutriscoreGrade.trim().toLowerCase(Locale.ROOT);
+        return clean.length() == 1 && clean.charAt(0) >= 'a' && clean.charAt(0) <= 'e';
     }
 
     public boolean hasNovaGroup() {
