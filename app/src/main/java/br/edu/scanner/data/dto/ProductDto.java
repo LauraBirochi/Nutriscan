@@ -50,6 +50,9 @@ public class ProductDto {
     @SerializedName("image_front_url")
     private String imageFrontUrl;
 
+    @SerializedName("image_front_small_url")
+    private String imageFrontSmallUrl;
+
     @SerializedName("image_nutrition_url")
     private String imageNutritionUrl;
 
@@ -180,7 +183,9 @@ public class ProductDto {
     }
 
     public String getImageUrl() {
-        String url = (imageFrontUrl != null && !imageFrontUrl.trim().isEmpty()) ? imageFrontUrl : imageUrl;
+        String url = (imageFrontUrl != null && !imageFrontUrl.trim().isEmpty())
+                ? imageFrontUrl
+                : ((imageUrl != null && !imageUrl.trim().isEmpty()) ? imageUrl : imageFrontSmallUrl);
         return sanitizeImageUrl(url);
     }
 
@@ -193,6 +198,9 @@ public class ProductDto {
             return null;
         }
         String clean = url.trim();
+        if (clean.startsWith("//")) {
+            return "https:" + clean;
+        }
         if (clean.startsWith("http://")) {
             return "https://" + clean.substring(7);
         }

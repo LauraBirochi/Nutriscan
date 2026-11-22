@@ -46,6 +46,7 @@ public class RecentProductMapperTest {
         assertEquals("7891000100103", entity.getEan());
         assertEquals("Biscoito Teste", entity.getNome());
         assertEquals("Marca Teste", entity.getMarca());
+        assertEquals("http://example.com/front.jpg", entity.getImageUrl());
         assertEquals("http://example.com/nutrition.jpg", entity.getImageNutritionUrl());
         assertEquals(1700000000000L, entity.getScannedAt());
         assertFalse(entity.isAuditadoViaRotuloOficial());
@@ -55,6 +56,7 @@ public class RecentProductMapperTest {
         assertEquals("7891000100103", domainRestored.getEan());
         assertEquals("Biscoito Teste", domainRestored.getNome());
         assertEquals("Marca Teste", domainRestored.getMarca());
+        assertEquals("http://example.com/front.jpg", domainRestored.getImageUrl());
         assertEquals("http://example.com/nutrition.jpg", domainRestored.getImageNutritionUrl());
         assertEquals(1700000000000L, domainRestored.getScannedAt());
         assertEquals(1, domainRestored.getAlertas().size());

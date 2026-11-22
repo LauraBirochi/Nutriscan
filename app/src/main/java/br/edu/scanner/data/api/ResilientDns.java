@@ -22,34 +22,43 @@ public class ResilientDns implements Dns {
 
     // IPs oficiais dos servidores do Open Food Facts (OVH / Cloudflare Anycast)
     private static final byte[] OFF_PRIMARY_IP = new byte[]{(byte) 151, (byte) 115, (byte) 132, (byte) 10}; // 151.115.132.10
+    private static final byte[] OFF_IMAGES_IP = new byte[]{(byte) 151, (byte) 115, (byte) 132, (byte) 13};  // 151.115.132.13 (images.openfoodfacts.org)
     private static final byte[] OFF_FALLBACK_IP = new byte[]{(byte) 213, (byte) 186, (byte) 33, (byte) 5};
 
     @NonNull
     @Override
     public List<InetAddress> lookup(@NonNull String hostname) throws UnknownHostException {
+        List<InetAddress> combined = new ArrayList<>();
         try {
-            // 1. Tenta a resolução padrão do sistema operacional
+            // 1. Tenta a resolução padrão do sistema operacional primeiro
             List<InetAddress> systemAddresses = Dns.SYSTEM.lookup(hostname);
             if (!systemAddresses.isEmpty()) {
-                return systemAddresses;
+                combined.addAll(systemAddresses);
             }
         } catch (UnknownHostException e) {
             Log.w(TAG, "Falha no DNS do sistema para [" + hostname + "], acionando fallback: " + e.getMessage());
         }
 
-        // 2. Fallback resiliente para domínios do Open Food Facts
+        // 2. Fallback resiliente para domínios do Open Food Facts (como backup se o IP do sistema falhar na conexão)
         if (hostname.endsWith("openfoodfacts.org") || hostname.endsWith("openfoodfacts.net")) {
-            List<InetAddress> fallbackAddresses = new ArrayList<>();
-            try {
-                fallbackAddresses.add(InetAddress.getByAddress(hostname, OFF_PRIMARY_IP));
-                fallbackAddresses.add(InetAddress.getByAddress(hostname, OFF_FALLBACK_IP));
-                Log.i(TAG, "Fallback DNS ativado com sucesso para " + hostname);
-                return fallbackAddresses;
-            } catch (UnknownHostException ex) {
-                Log.e(TAG, "Erro ao criar endereço IP de fallback: " + ex.getMessage());
+            addIfAbsent(combined, hostname.contains("images")
+                    ? InetAddress.getByAddress(hostname, OFF_IMAGES_IP)
+                    : InetAddress.getByAddress(hostname, OFF_PRIMARY_IP));
+            addIfAbsent(combined, InetAddress.getByAddress(hostname, OFF_PRIMARY_IP));
+            addIfAbsent(combined, InetAddress.getByAddress(hostname, OFF_FALLBACK_IP));
+            if (!combined.isEmpty()) {
+                return combined;
             }
+        } else if (!combined.isEmpty()) {
+            return combined;
         }
 
         throw new UnknownHostException("Não foi possível resolver o endereço [" + hostname + "] nem pelo sistema nem pelo fallback.");
+    }
+
+    private static void addIfAbsent(List<InetAddress> list, InetAddress address) {
+        if (!list.contains(address)) {
+            list.add(address);
+        }
     }
 }

@@ -57,6 +57,8 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
     implementation(libs.glide)
+    implementation(libs.glide.okhttp)
+    annotationProcessor(libs.glide.compiler)
 
     // Room Database
     implementation(libs.room.runtime)

@@ -70,10 +70,10 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
-                app:cardBackgroundColor="#F1F5F9"
+                app:cardBackgroundColor="@color/bg_card"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="#E2E8F0"
+                app:strokeColor="@color/divider_color"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -91,16 +91,31 @@
                     android:layout_gravity="center"
                     android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/tvPlaceholderImagem"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
+                <LinearLayout
+                    android:id="@+id/layoutPlaceholderImagem"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:gravity="center"
-                    android:text="Sem\nFoto"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/ivPlaceholderIcon"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:contentDescription="Sem foto do produto"
+                        android:src="@drawable/ic_food_placeholder" />
+
+                    <TextView
+                        android:id="@+id/tvPlaceholderImagem"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center"
+                        android:text="Sem foto"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
 
@@ -168,6 +183,9 @@
                 android:id="@+id/cardNova"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/status_neutral_bg"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp"
@@ -203,7 +221,7 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
-        <!-- 4. CLASSIFICAÇÃO NUTRISCAN -->
+        <!-- 4. CLASSIFICAÇÃO NUTRI-SCORE -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -220,7 +238,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="CLASSIFICAÇÃO NUTRISCAN"
+                    android:text="CLASSIFICAÇÃO NUTRI-SCORE"
                     android:textColor="#0F172A"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -238,6 +256,9 @@
                 android:id="@+id/cardNutriscan"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/status_neutral_bg"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp"
@@ -256,17 +277,17 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_marginEnd="10dp"
-                        android:contentDescription="Status NutriScan"
+                        android:contentDescription="Status Nutri-Score"
                         android:src="@drawable/ic_info_outline" />
 
-                    <!-- ID PARA A API: Texto Classificação NutriScan -->
+                    <!-- ID PARA A API: Texto Classificação Nutri-Score -->
                     <TextView
                         android:id="@+id/tvNutriscanClassification"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:lineSpacingExtra="3dp"
-                        android:text="Classificação NutriScan"
+                        android:text="Classificação Nutri-Score"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -308,6 +329,9 @@
                 android:id="@+id/cardAnvisa"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/status_healthy_bg"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp"

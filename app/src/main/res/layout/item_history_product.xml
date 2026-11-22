@@ -37,13 +37,20 @@
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageView
-                android:id="@+id/imgProductIcon"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:id="@+id/ivPlaceholderIcon"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_gravity="center"
-                android:scaleType="centerInside"
+                android:contentDescription="Sem foto do produto"
+                android:src="@drawable/ic_food_placeholder" />
+
+            <ImageView
+                android:id="@+id/imgProductIcon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:contentDescription="Imagem do Produto"
-                android:src="@drawable/ic_food_placeholder"
+                android:scaleType="centerCrop"
+                android:visibility="invisible"
                 tools:src="@drawable/ic_food_placeholder" />
         </com.google.android.material.card.MaterialCardView>
 

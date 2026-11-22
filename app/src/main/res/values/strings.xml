@@ -45,6 +45,16 @@
     <string name="menu_nutriscore_desc">Classificação de 5 letras (A a E) e cores que sintetiza o equilíbrio nutricional global do produto por 100g/100ml, ponderando nutrientes favoráveis e desfavoráveis.</string>
     <string name="menu_section_transparency">Fonte dos Dados &amp; Transparência</string>
     <string name="menu_transparency_desc">Os dados são obtidos via catálogo aberto colaborativo Open Food Facts (openfoodfacts.org). Como os fabricantes podem alterar formulações sem aviso prévio, confira sempre a rotulagem física na embalagem antes de consumir.</string>
+    <string name="menu_group_navigation">Navegação</string>
+    <string name="menu_group_guides">Entenda os Critérios de Saúde</string>
+    <string name="menu_btn_anvisa_title">Rotulagem Frontal ANVISA</string>
+    <string name="menu_btn_anvisa_desc">Lupas para excesso de açúcar, gordura e sódio</string>
+    <string name="menu_btn_nova_title">Classificação NOVA</string>
+    <string name="menu_btn_nova_desc">Os 4 níveis de processamento dos alimentos</string>
+    <string name="menu_btn_nutriscore_title">Escala Nutri-Score</string>
+    <string name="menu_btn_nutriscore_desc">Classificação global de A a E explicada</string>
+    <string name="menu_btn_transparency_title">Sobre a Transparência</string>
+    <string name="menu_btn_transparency_desc">Origem dos dados abertos e uso consciente</string>
     <string name="menu_btn_close">Fechar Menu</string>
     <string name="content_desc_close_menu">Fechar menu principal</string>
 

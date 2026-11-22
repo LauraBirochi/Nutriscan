@@ -48,7 +48,7 @@ public class ProductRepositoryImpl implements ProductRepository {
     private static final String REQUEST_FIELDS =
             "code,product_name,product_name_pt,product_name_en,product_name_es," +
             "generic_name,generic_name_pt,generic_name_en,brands,brands_tags,image_url,image_front_url," +
-            "image_nutrition_url,nutrient_levels," +
+            "image_front_small_url,image_nutrition_url,nutrient_levels," +
             "categories,categories_tags,quantity,serving_size,serving_quantity," +
             "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
             "ingredients_text,ingredients_text_pt,ingredients_text_es,ingredients_text_en";
@@ -57,7 +57,7 @@ public class ProductRepositoryImpl implements ProductRepository {
     private static final String SIBLING_SEARCH_FIELDS =
             "code,product_name,product_name_pt,product_name_en,product_name_es," +
             "generic_name,generic_name_pt,generic_name_en,brands,brands_tags,image_url,image_front_url," +
-            "image_nutrition_url,nutrient_levels," +
+            "image_front_small_url,image_nutrition_url,nutrient_levels," +
             "categories,categories_tags,quantity,serving_size,serving_quantity," +
             "nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nova_group,nutriments," +
             "ingredients_text,ingredients_text_pt";

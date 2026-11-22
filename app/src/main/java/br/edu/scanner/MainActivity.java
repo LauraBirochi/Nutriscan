@@ -94,6 +94,27 @@ public class MainActivity extends BaseActivity {
             });
         }
 
+        // Ações dos Guias Educativos (Pop-ups explicativos centralizados para idosos)
+        View itemAnvisa = sheetView.findViewById(R.id.itemMenuAnvisa);
+        if (itemAnvisa != null) {
+            itemAnvisa.setOnClickListener(v -> EducationalDialogHelper.showAnvisaDialog(MainActivity.this));
+        }
+
+        View itemNova = sheetView.findViewById(R.id.itemMenuNova);
+        if (itemNova != null) {
+            itemNova.setOnClickListener(v -> EducationalDialogHelper.showNovaDialog(MainActivity.this));
+        }
+
+        View itemNutriscore = sheetView.findViewById(R.id.itemMenuNutriscore);
+        if (itemNutriscore != null) {
+            itemNutriscore.setOnClickListener(v -> EducationalDialogHelper.showNutriscoreDialog(MainActivity.this));
+        }
+
+        View itemTransparency = sheetView.findViewById(R.id.itemMenuTransparency);
+        if (itemTransparency != null) {
+            itemTransparency.setOnClickListener(v -> EducationalDialogHelper.showTransparencyDialog(MainActivity.this));
+        }
+
         // Ação Fechar Inferior
         View btnBottomClose = sheetView.findViewById(R.id.btnBottomClose);
         if (btnBottomClose != null) {

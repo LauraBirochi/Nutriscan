@@ -85,4 +85,17 @@ public class ProductDtoTest {
         assertEquals(2, base.getCategoriesTags().size());
         assertTrue(base.hasPhysicalContext());
     }
+
+    @Test
+    public void imageUrlFallbackAndSanitization() {
+        ProductDto smallOnly = gson.fromJson(
+                "{\"image_front_small_url\": \"http://images.openfoodfacts.org/test.200.jpg\"}",
+                ProductDto.class);
+        assertEquals("https://images.openfoodfacts.org/test.200.jpg", smallOnly.getImageUrl());
+
+        ProductDto protocolRelative = gson.fromJson(
+                "{\"image_front_url\": \"//images.openfoodfacts.org/front.jpg\"}",
+                ProductDto.class);
+        assertEquals("https://images.openfoodfacts.org/front.jpg", protocolRelative.getImageUrl());
+    }
 }

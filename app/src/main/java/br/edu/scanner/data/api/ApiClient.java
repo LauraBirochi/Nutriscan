@@ -16,6 +16,7 @@ public final class ApiClient {
 
     private static final String USER_AGENT = "Nutriscan - Android - Version 1.0 - (https://github.com/LauraBirochi/Nutriscan)";
     private static volatile OpenFoodFactsApi instance;
+    private static volatile OkHttpClient glideOkHttpClient;
 
     private static volatile java.io.File cacheDirectory;
 
@@ -30,7 +31,45 @@ public final class ApiClient {
         cacheDirectory = cacheDir;
         synchronized (ApiClient.class) {
             instance = null; // Reinicia para recriar o cliente com cache configurado
+            glideOkHttpClient = null;
         }
+    }
+
+    /**
+     * Fornece um OkHttpClient configurado com timeouts de 15s, ResilientDns e User-Agent
+     * dedicado para o carregamento de imagens no Glide.
+     */
+    public static OkHttpClient getGlideOkHttpClient() {
+        if (glideOkHttpClient == null) {
+            synchronized (ApiClient.class) {
+                if (glideOkHttpClient == null) {
+                    Interceptor userAgentInterceptor = chain -> {
+                        Request original = chain.request();
+                        Request request = original.newBuilder()
+                                .header("User-Agent", USER_AGENT)
+                                .build();
+                        return chain.proceed(request);
+                    };
+
+                    OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                            .dns(new ResilientDns())
+                            .connectTimeout(15, TimeUnit.SECONDS)
+                            .readTimeout(15, TimeUnit.SECONDS)
+                            .writeTimeout(15, TimeUnit.SECONDS)
+                            .retryOnConnectionFailure(true)
+                            .addInterceptor(userAgentInterceptor);
+
+                    if (cacheDirectory != null) {
+                        java.io.File imageHttpCacheDir = new java.io.File(cacheDirectory, "glide_http_cache");
+                        long cacheSize = 25L * 1024 * 1024; // 25 MB de cache para imagens
+                        builder.cache(new okhttp3.Cache(imageHttpCacheDir, cacheSize));
+                    }
+
+                    glideOkHttpClient = builder.build();
+                }
+            }
+        }
+        return glideOkHttpClient;
     }
 
     public static OpenFoodFactsApi getApi() {

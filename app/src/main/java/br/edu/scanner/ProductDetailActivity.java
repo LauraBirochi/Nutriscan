@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -47,6 +48,8 @@ import br.edu.scanner.presentation.viewmodel.ProductDetailViewModel;
  */
 public class ProductDetailActivity extends BaseActivity {
 
+    private static final String TAG = "ProductDetailActivity";
+
     public static final String EXTRA_PRODUTO = "extra_produto";
     public static final String EXTRA_FROM_SCAN = "extra_from_scan";
 
@@ -58,6 +61,7 @@ public class ProductDetailActivity extends BaseActivity {
     private MaterialCardView cardProductImage;
     private ImageView ivProductImage;
     private ProgressBar progressImageLoading;
+    private View layoutPlaceholderImagem;
     private TextView tvPlaceholderImagem;
 
     private TextView tvProductName;
@@ -156,6 +160,7 @@ public class ProductDetailActivity extends BaseActivity {
         cardProductImage = findViewById(R.id.cardProductImage);
         ivProductImage = findViewById(R.id.ivProductImage);
         progressImageLoading = findViewById(R.id.progressImageLoading);
+        layoutPlaceholderImagem = findViewById(R.id.layoutPlaceholderImagem);
         tvPlaceholderImagem = findViewById(R.id.tvPlaceholderImagem);
 
         tvProductName = findViewById(R.id.tvProductName);
@@ -210,7 +215,7 @@ public class ProductDetailActivity extends BaseActivity {
         // 3. Classificação NOVA
         setupNovaClassification(produtoAtual.getNovaGroup());
 
-        // 4. Classificação Nutri-Score / NutriScan
+        // 4. Classificação Nutri-Score
         setupNutriscoreClassification(produtoAtual.getNutriScore());
 
         // 5. Classificação ANVISA (Lupas / Alertas)
@@ -224,9 +229,16 @@ public class ProductDetailActivity extends BaseActivity {
     }
 
     private void setupProductImage(String imageUrl) {
+        setupProductImage(imageUrl, true);
+    }
+
+    private void setupProductImage(String imageUrl, boolean allowRetry) {
         if (imageUrl != null && !imageUrl.trim().isEmpty()) {
-            if (tvPlaceholderImagem != null) {
-                tvPlaceholderImagem.setVisibility(View.GONE);
+            if (layoutPlaceholderImagem != null) {
+                layoutPlaceholderImagem.setVisibility(View.GONE);
+            }
+            if (ivProductImage != null) {
+                ivProductImage.setVisibility(View.VISIBLE);
             }
             if (progressImageLoading != null) {
                 progressImageLoading.setVisibility(View.VISIBLE);
@@ -243,11 +255,29 @@ public class ProductDetailActivity extends BaseActivity {
                                 Target<Drawable> target,
                                 boolean isFirstResource
                         ) {
+                            Log.w(TAG, "Falha ao carregar imagem do produto: " + imageUrl, e);
+                            if (allowRetry && !isFinishing() && !isDestroyed()) {
+                                if (ivProductImage != null) {
+                                    ivProductImage.postDelayed(() -> {
+                                        if (!isFinishing() && !isDestroyed()) {
+                                            setupProductImage(imageUrl, false);
+                                        }
+                                    }, 800L);
+                                }
+                                return false;
+                            }
+
                             if (progressImageLoading != null) {
                                 progressImageLoading.setVisibility(View.GONE);
                             }
-                            if (tvPlaceholderImagem != null) {
-                                tvPlaceholderImagem.setVisibility(View.VISIBLE);
+                            if (ivProductImage != null) {
+                                ivProductImage.setVisibility(View.GONE);
+                            }
+                            if (layoutPlaceholderImagem != null) {
+                                layoutPlaceholderImagem.setVisibility(View.VISIBLE);
+                            }
+                            if (cardProductImage != null) {
+                                cardProductImage.setOnClickListener(v -> setupProductImage(imageUrl, true));
                             }
                             return false;
                         }
@@ -263,23 +293,31 @@ public class ProductDetailActivity extends BaseActivity {
                             if (progressImageLoading != null) {
                                 progressImageLoading.setVisibility(View.GONE);
                             }
-                            if (tvPlaceholderImagem != null) {
-                                tvPlaceholderImagem.setVisibility(View.GONE);
+                            if (layoutPlaceholderImagem != null) {
+                                layoutPlaceholderImagem.setVisibility(View.GONE);
+                            }
+                            if (ivProductImage != null) {
+                                ivProductImage.setVisibility(View.VISIBLE);
+                            }
+                            if (cardProductImage != null) {
+                                cardProductImage.setOnClickListener(v -> showFullImageDialog(imageUrl));
                             }
                             return false;
                         }
                     })
                     .into(ivProductImage);
-
-            if (cardProductImage != null) {
-                cardProductImage.setOnClickListener(v -> showFullImageDialog(imageUrl));
-            }
         } else {
             if (progressImageLoading != null) {
                 progressImageLoading.setVisibility(View.GONE);
             }
-            if (tvPlaceholderImagem != null) {
-                tvPlaceholderImagem.setVisibility(View.VISIBLE);
+            if (ivProductImage != null) {
+                ivProductImage.setVisibility(View.GONE);
+            }
+            if (layoutPlaceholderImagem != null) {
+                layoutPlaceholderImagem.setVisibility(View.VISIBLE);
+            }
+            if (cardProductImage != null) {
+                cardProductImage.setOnClickListener(null);
             }
         }
     }
@@ -625,6 +663,17 @@ public class ProductDetailActivity extends BaseActivity {
 
         if (btnShare != null) {
             btnShare.setOnClickListener(v -> shareProduct());
+        }
+
+        // Pop-ups explicativos centralizados ao tocar nos cards de classificação
+        if (cardNova != null) {
+            cardNova.setOnClickListener(v -> EducationalDialogHelper.showNovaDialog(this));
+        }
+        if (cardNutriscan != null) {
+            cardNutriscan.setOnClickListener(v -> EducationalDialogHelper.showNutriscoreDialog(this));
+        }
+        if (cardAnvisa != null) {
+            cardAnvisa.setOnClickListener(v -> EducationalDialogHelper.showAnvisaDialog(this));
         }
     }
 

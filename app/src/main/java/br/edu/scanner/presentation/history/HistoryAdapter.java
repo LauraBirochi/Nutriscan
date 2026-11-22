@@ -2,7 +2,9 @@ package br.edu.scanner.presentation.history;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.text.format.DateUtils;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,12 +12,17 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.google.android.material.card.MaterialCardView;
 
 import java.text.SimpleDateFormat;
@@ -77,7 +84,10 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
 
     static class ViewHolder extends RecyclerView.ViewHolder {
 
+        private static final String TAG = "HistoryAdapter";
+
         private final View cardView;
+        private final ImageView ivPlaceholderIcon;
         private final ImageView imgProductIcon;
         private final TextView tvProductName;
         private final MaterialCardView badgeAnvisaStatus;
@@ -88,6 +98,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         ViewHolder(@NonNull View itemView) {
             super(itemView);
             cardView = itemView.findViewById(R.id.cardHistoryItem);
+            ivPlaceholderIcon = itemView.findViewById(R.id.ivPlaceholderIcon);
             imgProductIcon = itemView.findViewById(R.id.imgProductIcon);
             tvProductName = itemView.findViewById(R.id.tvProductName);
             badgeAnvisaStatus = itemView.findViewById(R.id.badgeAnvisaStatus);
@@ -132,19 +143,8 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
                 tvScanDate.setText("Data de leitura não disponível");
             }
 
-            // 4. Carregamento da Imagem do Produto via Glide com placeholder
-            String imageUrl = produto.getImageUrl();
-            if (imageUrl != null && !imageUrl.trim().isEmpty()) {
-                Glide.with(context)
-                        .load(imageUrl)
-                        .diskCacheStrategy(DiskCacheStrategy.ALL)
-                        .placeholder(R.drawable.ic_food_placeholder)
-                        .error(R.drawable.ic_food_placeholder)
-                        .centerInside()
-                        .into(imgProductIcon);
-            } else {
-                imgProductIcon.setImageResource(R.drawable.ic_food_placeholder);
-            }
+            // 4. Carregamento da Imagem do Produto via Glide com placeholder desacoplado e retry seguro
+            loadProductThumbnail(produto.getImageUrl(), true);
 
             // 5. Clique no Card (Melhoria 1.5: afordância total)
             cardView.setOnClickListener(v -> {
@@ -152,6 +152,76 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
                     listener.onProductClick(produto);
                 }
             });
+        }
+
+        private void loadProductThumbnail(@Nullable String imageUrl, boolean allowRetry) {
+            String cleanUrl = (imageUrl != null && !imageUrl.trim().isEmpty()) ? imageUrl.trim() : null;
+            imgProductIcon.setTag(cleanUrl);
+            Glide.with(imgProductIcon).clear(imgProductIcon);
+
+            if (cleanUrl == null) {
+                imgProductIcon.setVisibility(View.INVISIBLE);
+                if (ivPlaceholderIcon != null) {
+                    ivPlaceholderIcon.setVisibility(View.VISIBLE);
+                }
+                return;
+            }
+
+            if (ivPlaceholderIcon != null) {
+                ivPlaceholderIcon.setVisibility(View.VISIBLE);
+            }
+            imgProductIcon.setVisibility(View.INVISIBLE);
+
+            Glide.with(imgProductIcon)
+                    .load(cleanUrl)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .centerCrop()
+                    .listener(new RequestListener<Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(
+                                @Nullable GlideException e,
+                                Object model,
+                                Target<Drawable> target,
+                                boolean isFirstResource
+                        ) {
+                            Log.w(TAG, "Falha ao carregar miniatura no histórico: " + cleanUrl, e);
+                            if (allowRetry
+                                    && cleanUrl.equals(imgProductIcon.getTag())
+                                    && imgProductIcon.isAttachedToWindow()) {
+                                imgProductIcon.postDelayed(() -> {
+                                    if (cleanUrl.equals(imgProductIcon.getTag())
+                                            && imgProductIcon.isAttachedToWindow()) {
+                                        loadProductThumbnail(cleanUrl, false);
+                                    }
+                                }, 800L);
+                            } else if (cleanUrl.equals(imgProductIcon.getTag())) {
+                                imgProductIcon.setVisibility(View.INVISIBLE);
+                                if (ivPlaceholderIcon != null) {
+                                    ivPlaceholderIcon.setVisibility(View.VISIBLE);
+                                }
+                            }
+                            return false;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(
+                                Drawable resource,
+                                Object model,
+                                Target<Drawable> target,
+                                DataSource dataSource,
+                                boolean isFirstResource
+                        ) {
+                            if (!cleanUrl.equals(imgProductIcon.getTag())) {
+                                return false;
+                            }
+                            if (ivPlaceholderIcon != null) {
+                                ivPlaceholderIcon.setVisibility(View.GONE);
+                            }
+                            imgProductIcon.setVisibility(View.VISIBLE);
+                            return false;
+                        }
+                    })
+                    .into(imgProductIcon);
         }
 
         private void setupAnvisaBadge(Context context, Produto produto) {
