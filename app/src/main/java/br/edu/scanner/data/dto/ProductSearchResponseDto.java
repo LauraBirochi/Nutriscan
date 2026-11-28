@@ -8,15 +8,8 @@ import java.util.List;
  */
 public class ProductSearchResponseDto {
 
-    @SerializedName("count")
-    private int count;
-
     @SerializedName("products")
     private List<ProductDto> products;
-
-    public int getCount() {
-        return count;
-    }
 
     public List<ProductDto> getProducts() {
         return products;

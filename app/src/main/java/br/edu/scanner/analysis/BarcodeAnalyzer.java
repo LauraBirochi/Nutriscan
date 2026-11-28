@@ -130,7 +130,7 @@ public class BarcodeAnalyzer implements ImageAnalysis.Analyzer {
                                 if (isPaused.compareAndSet(false, true)) {
                                     lastCandidateBarcode = null;
                                     consecutiveFrames = 0;
-                                    listener.onBarcodeDetected(raw, barcode.getFormat());
+                                    listener.onBarcodeDetected(raw, format);
                                     break;
                                 }
                             }

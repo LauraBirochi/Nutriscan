@@ -24,6 +24,14 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Redireciona para o Onboarding apenas no primeiro acesso do usuário
+        if (!PreferencesHelper.isOnboardingCompleted(this)) {
+            startActivity(OnboardingActivity.newIntent(this, false));
+            finish();
+            return;
+        }
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp"
+    android:height="84dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Corpo do Celular -->
+    <path
+        android:fillColor="@color/bg_card_inner"
+        android:strokeColor="@color/brand_primary"
+        android:strokeWidth="3"
+        android:pathData="M24,14 C24,10.7 26.7,8 30,8 L66,8 C69.3,8 72,10.7 72,14 L72,82 C72,85.3 69.3,88 66,88 L30,88 C26.7,88 24,85.3 24,82 Z" />
+
+    <!-- Barras do Código EAN -->
+    <path
+        android:fillColor="@color/text_primary"
+        android:pathData="M32,24 h3 v20 h-3 z M38,24 h2 v20 h-2 z M43,24 h4 v20 h-4 z M50,24 h2 v20 h-2 z M55,24 h3 v20 h-3 z M61,24 h3 v20 h-3 z" />
+
+    <!-- Linha de Laser do Scanner -->
+    <path
+        android:strokeColor="@color/brand_secondary"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M29,34 L67,34" />
+
+    <!-- 3 Selos Frontais ANVISA (Açúcar, Gordura Sat., Sódio) -->
+    <path
+        android:fillColor="@color/status_danger_accent"
+        android:pathData="M31,54 C31,51.8 32.8,50 35,50 L61,50 C63.2,50 65,51.8 65,54 C65,56.2 63.2,58 61,58 L35,58 C32.8,58 31,56.2 31,54 Z" />
+    <path
+        android:fillColor="@color/status_danger_accent"
+        android:pathData="M31,65 C31,62.8 32.8,61 35,61 L61,61 C63.2,61 65,62.8 65,65 C65,67.2 63.2,69 61,69 L35,69 C32.8,69 31,67.2 31,65 Z" />
+    <path
+        android:fillColor="@color/status_danger_accent"
+        android:pathData="M31,76 C31,73.8 32.8,72 35,72 L53,72 C55.2,72 57,73.8 57,76 C57,78.2 55.2,80 53,80 L35,80 C32.8,80 31,78.2 31,76 Z" />
+
+    <!-- Lupa ANVISA em destaque -->
+    <path
+        android:fillColor="@color/bg_card_inner"
+        android:strokeColor="@color/brand_primary"
+        android:strokeWidth="3.5"
+        android:pathData="M68,66 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
+    <path
+        android:strokeColor="@color/brand_primary"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M75,73 L84,82" />
+</vector>

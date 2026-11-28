@@ -219,13 +219,13 @@ public final class ProductMapper {
         // 1. Verificação direta da base nutricional declarada na API (padrão ou preparada)
         if (dto.getNutritionDataPer() != null) {
             String per = dto.getNutritionDataPer().trim().toLowerCase(Locale.ROOT);
-            if (per.contains("ml") || per.contains("100ml") || per.contains("cl") || per.contains("dl")) {
+            if (per.contains("ml") || per.contains("cl") || per.contains("dl")) {
                 return true;
             }
         }
         if (dto.getNutritionDataPreparedPer() != null) {
             String per = dto.getNutritionDataPreparedPer().trim().toLowerCase(Locale.ROOT);
-            if (per.contains("ml") || per.contains("100ml") || per.contains("cl") || per.contains("dl")) {
+            if (per.contains("ml") || per.contains("cl") || per.contains("dl")) {
                 return true;
             }
         }
@@ -279,7 +279,6 @@ public final class ProductMapper {
                 || text.contains("tea") || text.contains("coffee") || text.contains("café")
                 || text.contains("cafe") || text.contains("isotônico") || text.contains("isotonico")
                 || text.contains("cerveja") || text.contains("beer") || text.contains("vinho")
-                || text.contains("wine") || text.contains("energetico") || text.contains("energy-drink")
-                || text.contains("energy-drinks");
+                || text.contains("wine") || text.contains("energetico");
     }
 }

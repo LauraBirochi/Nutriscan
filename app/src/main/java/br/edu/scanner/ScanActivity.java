@@ -67,6 +67,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
     private TextView textScanStatus;
     private TextView textScanSubStatus;
     private TextView textScanInstruction;
+    private View viewScreenSuccessBorder;
 
     private Camera camera;
     private boolean isTorchOn = false;
@@ -148,6 +149,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
         textScanStatus      = findViewById(R.id.textScanStatus);
         textScanSubStatus   = findViewById(R.id.textScanSubStatus);
         textScanInstruction = findViewById(R.id.textScanInstruction);
+        viewScreenSuccessBorder = findViewById(R.id.viewScreenSuccessBorder);
 
         if (buttonBack != null) {
             buttonBack.setOnClickListener(v -> finish());
@@ -165,6 +167,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
                     return;
                 }
                 scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
+                hideScreenSuccessBorder();
                 viewModel.resetToIdle(true);
                 Toast.makeText(this, getString(R.string.scan_analyzing), Toast.LENGTH_SHORT).show();
                 if (barcodeAnalyzer != null) {
@@ -199,6 +202,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
         cancelScanTimeout();
         scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
         triggerHapticFeedback();
+        showScreenSuccessBorder();
 
         // Pausa a câmera imediatamente para evitar processamento de frames em paralelo
         pauseAnalyzer();
@@ -217,6 +221,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
         switch (state.getStatus()) {
             case IDLE:
+                hideScreenSuccessBorder();
                 setScanningUiState(false);
                 break;
 
@@ -227,6 +232,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
             case NO_NETWORK:
                 pauseAnalyzer();
+                hideScreenSuccessBorder();
                 cancelScanTimeout();
                 setScanningUiState(false);
                 if (state.consumeFeedbackEvent()) {
@@ -261,6 +267,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
             case NOT_FOUND:
                 pauseAnalyzer();
+                hideScreenSuccessBorder();
                 cancelScanTimeout();
                 String barcode = state.getBarcode() != null ? state.getBarcode() : "";
                 Log.w(TAG, "Produto não encontrado para código: " + barcode);
@@ -286,6 +293,7 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
             case ERROR:
                 pauseAnalyzer();
+                hideScreenSuccessBorder();
                 cancelScanTimeout();
                 Log.e(TAG, "Erro na API: " + state.getErrorMessage());
                 showTerminalOverlayFeedback(
@@ -307,10 +315,10 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
 
     private void triggerHapticFeedback() {
         if (!PreferencesHelper.isVibrationEnabled(this)) {
+            Log.d(TAG, "Vibração ao escanear ignorada (desativada nas configurações do app).");
             return;
         }
 
-        // Aciona o motor de vibração físico do dispositivo diretamente
         try {
             Vibrator vibrator = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -326,10 +334,16 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
             if (vibrator != null && vibrator.hasVibrator()) {
                 VibrationEffect effect = VibrationEffect.createOneShot(130, 255);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    VibrationAttributes attributes = new VibrationAttributes.Builder()
-                            .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
-                            .build();
-                    vibrator.vibrate(effect, attributes);
+                    try {
+                        // USAGE_ALARM ignora supressões de som de notificação do sistema
+                        VibrationAttributes attributes = new VibrationAttributes.Builder()
+                                .setUsage(VibrationAttributes.USAGE_ALARM)
+                                .build();
+                        vibrator.vibrate(effect, attributes);
+                    } catch (Exception ex) {
+                        // Fallback sem attributes caso a OEM restrinja USAGE_ALARM
+                        vibrator.vibrate(effect);
+                    }
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(effect);
                 } else {
@@ -337,9 +351,10 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
                 }
             }
         } catch (Exception e) {
-            Log.e(TAG, "Falha ao acionar motor de vibração físico", e);
+            Log.e(TAG, "Falha ao acionar motor físico de vibração", e);
         }
 
+        // Fallback háptico na View
         runOnUiThread(() -> {
             View target = scanFrame != null ? scanFrame : previewView;
             if (target != null) {
@@ -489,6 +504,43 @@ public class ScanActivity extends BaseActivity implements BarcodeListener {
         scanTimeoutHandler.removeCallbacks(resumeAnalyzerRunnable);
         scanTimeoutHandler.removeCallbacks(errorRecoveryRunnable);
         cancelScanTimeout();
+        hideScreenSuccessBorder();
+    }
+
+    private void showScreenSuccessBorder() {
+        if (viewScreenSuccessBorder == null) return;
+        viewScreenSuccessBorder.animate().cancel();
+        viewScreenSuccessBorder.setAlpha(0f);
+        viewScreenSuccessBorder.setVisibility(View.VISIBLE);
+        viewScreenSuccessBorder.animate()
+                .alpha(1.0f)
+                .setDuration(120)
+                .withEndAction(() -> {
+                    if (viewScreenSuccessBorder != null) {
+                        viewScreenSuccessBorder.animate()
+                                .alpha(0.7f)
+                                .setDuration(250)
+                                .start();
+                    }
+                })
+                .start();
+    }
+
+    private void hideScreenSuccessBorder() {
+        if (viewScreenSuccessBorder == null
+                || viewScreenSuccessBorder.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        viewScreenSuccessBorder.animate().cancel();
+        viewScreenSuccessBorder.animate()
+                .alpha(0f)
+                .setDuration(150)
+                .withEndAction(() -> {
+                    if (viewScreenSuccessBorder != null) {
+                        viewScreenSuccessBorder.setVisibility(View.GONE);
+                    }
+                })
+                .start();
     }
 
     private void startScanTimeout() {

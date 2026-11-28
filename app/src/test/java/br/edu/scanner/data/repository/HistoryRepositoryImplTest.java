@@ -61,6 +61,50 @@ public class HistoryRepositoryImplTest {
     }
 
     @Test
+    public void saveScanSkipsProductWhenAllVisibleFieldsAreNotInformedButSavesPartialUsefulProduct() {
+        HistoryRepositoryImpl repository = new HistoryRepositoryImpl(fakeDao, directExecutor, () -> true);
+
+        // Produto com todos os campos visíveis "Não informado" (mesmo que tabelaNutricionalPresente seja true por proteína isolada)
+        Nutrientes invisibleProteinsOnly = new Nutrientes(
+                0, 0, 0, 0, 0, 0, 5.0, 0,
+                true, false, false, false, false, false
+        );
+        Produto allNotInformed = new Produto(
+                "7890000111122",
+                "Produto Sem Conteúdo",
+                "Marca",
+                null,
+                "",
+                null,
+                null,
+                false,
+                invisibleProteinsOnly,
+                Collections.emptyList()
+        );
+
+        repository.saveScan(allNotInformed);
+        assertEquals("Produto 100% 'Não informado' não deve ser salvo no histórico", 0, fakeDao.insertAndPruneCalls);
+
+        // Produto parcial mas com NOVA 4 informado deve continuar sendo salvo normalmente
+        Produto partialWithNova = new Produto(
+                "7890000111133",
+                "Produto Com NOVA",
+                "Marca",
+                null,
+                "",
+                null,
+                "4",
+                false,
+                new Nutrientes(0, 0, 0, 0, 0, 0, 0, 0, false),
+                Collections.emptyList()
+        );
+
+        repository.saveScan(partialWithNova);
+        assertEquals("Produto parcial com ao menos um bloco útil (ex.: NOVA) deve ser salvo", 1, fakeDao.insertAndPruneCalls);
+        assertEquals("7890000111133", fakeDao.lastInsertedEntity.getEan());
+    }
+
+    @Test
     public void clearHistoryDelegatesToDao() {
         HistoryRepositoryImpl repository = new HistoryRepositoryImpl(fakeDao, directExecutor, () -> true);
         repository.clearHistory();

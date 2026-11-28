@@ -269,22 +269,6 @@ public class ProductDto {
         return clean.matches("^[1-4](\\.0)?$");
     }
 
-    public String getIngredientsText() {
-        return ingredientsText;
-    }
-
-    public String getIngredientsTextPt() {
-        return ingredientsTextPt;
-    }
-
-    public String getIngredientsTextEs() {
-        return ingredientsTextEs;
-    }
-
-    public String getIngredientsTextEn() {
-        return ingredientsTextEn;
-    }
-
     public String getResolvedIngredientsText() {
         if (ingredientsTextPt != null && !ingredientsTextPt.trim().isEmpty()) {
             return ingredientsTextPt.trim();
@@ -361,6 +345,10 @@ public class ProductDto {
         }
         if ((this.brands == null || this.brands.trim().isEmpty()) && sibling.getBrands() != null && !sibling.getBrands().isEmpty()) {
             this.brands = sibling.getBrands();
+        }
+        if ((this.brandsTags == null || this.brandsTags.isEmpty())
+                && sibling.getBrandsTags() != null && !sibling.getBrandsTags().isEmpty()) {
+            this.brandsTags = sibling.getBrandsTags();
         }
 
         // 2. Nutrientes Granulares (preservando contexto de porção de ambos os DTOs)

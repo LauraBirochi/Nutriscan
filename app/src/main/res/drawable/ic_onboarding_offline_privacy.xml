@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp"
+    android:height="84dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Estrutura do Carrinho de Supermercado -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/brand_primary"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14,22 L22,22 L30,58 L64,58 L72,32 L25,32" />
+
+    <!-- Rodas do Carrinho -->
+    <path
+        android:fillColor="@color/brand_primary"
+        android:pathData="M34,68 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <path
+        android:fillColor="@color/brand_primary"
+        android:pathData="M60,68 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+
+    <!-- Escudo de Privacidade e Acesso Offline -->
+    <path
+        android:fillColor="@color/brand_secondary"
+        android:strokeColor="@color/bg_card_inner"
+        android:strokeWidth="2.5"
+        android:pathData="M68,42 L84,48 L84,62 C84,72 76,80 68,84 C60,80 52,72 52,62 L52,48 Z" />
+
+    <!-- Checkmark dentro do Escudo -->
+    <path
+        android:strokeColor="@color/white"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M61,63 L66,68 L76,58" />
+</vector>

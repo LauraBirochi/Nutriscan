@@ -144,6 +144,18 @@ public class Produto implements Serializable {
     }
 
     /**
+     * Indica se o produto possui ao menos uma informação útil visível na tela de detalhes
+     * (NOVA, Nutri-Score, alertas ANVISA, nutrientes visíveis ou lista de ingredientes),
+     * impedindo a gravação de registros 100% "Não informado" no histórico.
+     */
+    public boolean hasConteudoInformativo() {
+        boolean hasNova = novaGroup != null && !novaGroup.trim().isEmpty();
+        boolean hasScore = nutriScore != null && !nutriScore.trim().isEmpty();
+        boolean hasNutrienteVisivel = nutrientes != null && nutrientes.hasNutrienteVisivelInformado();
+        return hasNova || hasScore || possuiAlertasAnvisa() || hasNutrienteVisivel || hasIngredientes();
+    }
+
+    /**
      * Retorna se o produto possui algum alerta de rotulagem frontal da ANVISA.
      */
     public boolean possuiAlertasAnvisa() {

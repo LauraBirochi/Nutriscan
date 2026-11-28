@@ -1,6 +1,7 @@
 package br.edu.scanner;
 
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -20,6 +21,7 @@ public class SettingsActivity extends BaseActivity {
     private Button buttonFontIncrease;
     private TextView textFontSizeLabel;
     private TextView textFontSizePreview;
+    private View itemReplayOnboarding;
 
     private int currentFontIndex;
 
@@ -44,6 +46,12 @@ public class SettingsActivity extends BaseActivity {
         buttonFontIncrease = findViewById(R.id.buttonFontIncrease);
         textFontSizeLabel = findViewById(R.id.textFontSizeLabel);
         textFontSizePreview = findViewById(R.id.textFontSizePreview);
+        itemReplayOnboarding = findViewById(R.id.itemReplayOnboarding);
+
+        if (itemReplayOnboarding != null) {
+            itemReplayOnboarding.setOnClickListener(v ->
+                    startActivity(OnboardingActivity.newIntent(this, true)));
+        }
 
         // Ação Voltar
         if (buttonBack != null) {

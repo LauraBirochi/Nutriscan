@@ -10,13 +10,15 @@ public class FontScaleHelper {
     private static final String KEY_FONT_SCALE_INDEX = "font_scale_index";
 
     // Escalas de fonte disponíveis para acessibilidade
-    public static final float[] FONT_SCALES = {0.85f, 1.0f, 1.15f, 1.30f, 1.45f};
+    public static final float[] FONT_SCALES = {0.85f, 1.0f, 1.15f, 1.30f, 1.45f, 1.65f, 1.85f};
     public static final String[] FONT_LABELS = {
             "Pequeno (85%)",
             "Padrão (100%)",
             "Médio (115%)",
             "Grande (130%)",
-            "Muito Grande (145%)"
+            "Muito Grande (145%)",
+            "Super Grande (165%)",
+            "Máximo (185%)"
     };
 
     /**

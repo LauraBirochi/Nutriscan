@@ -85,6 +85,12 @@ public class HistoryRepositoryImpl implements HistoryRepository {
             return;
         }
 
+        // Impede gravar no histórico produtos onde todos os blocos da tela ficariam como "Não informado"
+        if (!produto.hasConteudoInformativo()) {
+            Log.d(TAG, "Produto sem conteúdo informativo visível ignorado no histórico: " + produto.getEan());
+            return;
+        }
+
         // Respeita a preferência do usuário de gravação de histórico
         if (!historyEnabledSupplier.getAsBoolean()) {
             Log.d(TAG, "Gravação no histórico desativada pelo usuário.");

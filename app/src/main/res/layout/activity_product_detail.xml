@@ -390,19 +390,19 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <!-- Pílulas Vermelhas (Badges) -->
-                        <LinearLayout
+                        <!-- Pílulas Vermelhas (Badges) com quebra automática de linha -->
+                        <com.google.android.material.chip.ChipGroup
                             android:id="@+id/layoutAnvisaBadges"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="horizontal">
+                            app:chipSpacingHorizontal="8dp"
+                            app:chipSpacingVertical="6dp">
 
                             <!-- Badge Açúcar -->
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/cardBadgeSugar"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginEnd="8dp"
                                 app:cardBackgroundColor="#C62828"
                                 app:cardCornerRadius="50dp"
                                 app:cardElevation="0dp"
@@ -426,7 +426,6 @@
                                 android:id="@+id/cardBadgeFat"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginEnd="8dp"
                                 app:cardBackgroundColor="#C62828"
                                 app:cardCornerRadius="50dp"
                                 app:cardElevation="0dp"
@@ -467,7 +466,18 @@
                                     android:textSize="11sp"
                                     android:textStyle="bold" />
                             </com.google.android.material.card.MaterialCardView>
-                        </LinearLayout>
+                        </com.google.android.material.chip.ChipGroup>
+
+                        <TextView
+                            android:id="@+id/tvAnvisaAlertVerdict"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="Atenção: Este produto ultrapassa os limites recomendados de nutrientes críticos para a saúde."
+                            android:textColor="#7F1D1D"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -484,7 +494,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:text="INFORMAÇÕES NUTRICIONAIS"
+                android:text="Informações Nutricionais (por 100g/100ml)"
                 android:textColor="#0F172A"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -499,8 +509,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
+                    android:layout_marginEnd="12dp"
+                    android:layout_toStartOf="@id/tvCaloriesValue"
                     android:text="Calorias"
-                    android:textColor="#475569"
+                    android:textColor="#1E293B"
                     android:textSize="13sp" />
 
                 <!-- ID PARA A API: Calorias -->
@@ -525,8 +537,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
+                    android:layout_marginEnd="12dp"
+                    android:layout_toStartOf="@id/tvSugarValue"
                     android:text="Açúcares totais"
-                    android:textColor="#475569"
+                    android:textColor="#1E293B"
                     android:textSize="13sp" />
 
                 <!-- ID PARA A API: Açúcares -->
@@ -551,8 +565,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
+                    android:layout_marginEnd="12dp"
+                    android:layout_toStartOf="@id/tvFatValue"
                     android:text="Gorduras totais"
-                    android:textColor="#475569"
+                    android:textColor="#1E293B"
                     android:textSize="13sp" />
 
                 <!-- ID PARA A API: Gorduras -->
@@ -576,8 +592,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
+                    android:layout_marginEnd="12dp"
+                    android:layout_toStartOf="@id/tvSodiumValue"
                     android:text="Sódio"
-                    android:textColor="#475569"
+                    android:textColor="#1E293B"
                     android:textSize="13sp" />
 
                 <!-- ID PARA A API: Sódio -->

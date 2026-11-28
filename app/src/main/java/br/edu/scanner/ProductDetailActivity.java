@@ -3,13 +3,16 @@ package br.edu.scanner;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -34,6 +37,8 @@ import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.google.android.material.card.MaterialCardView;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import br.edu.scanner.model.Alerta;
@@ -62,7 +67,6 @@ public class ProductDetailActivity extends BaseActivity {
     private ImageView ivProductImage;
     private ProgressBar progressImageLoading;
     private View layoutPlaceholderImagem;
-    private TextView tvPlaceholderImagem;
 
     private TextView tvProductName;
     private TextView tvProductWeight;
@@ -82,6 +86,7 @@ public class ProductDetailActivity extends BaseActivity {
     private MaterialCardView cardBadgeSugar;
     private MaterialCardView cardBadgeFat;
     private MaterialCardView cardBadgeSodium;
+    private TextView tvAnvisaAlertVerdict;
 
     private TextView tvCaloriesValue;
     private TextView tvSugarValue;
@@ -161,7 +166,6 @@ public class ProductDetailActivity extends BaseActivity {
         ivProductImage = findViewById(R.id.ivProductImage);
         progressImageLoading = findViewById(R.id.progressImageLoading);
         layoutPlaceholderImagem = findViewById(R.id.layoutPlaceholderImagem);
-        tvPlaceholderImagem = findViewById(R.id.tvPlaceholderImagem);
 
         tvProductName = findViewById(R.id.tvProductName);
         tvProductWeight = findViewById(R.id.tvProductWeight);
@@ -181,6 +185,7 @@ public class ProductDetailActivity extends BaseActivity {
         cardBadgeSugar = findViewById(R.id.cardBadgeSugar);
         cardBadgeFat = findViewById(R.id.cardBadgeFat);
         cardBadgeSodium = findViewById(R.id.cardBadgeSodium);
+        tvAnvisaAlertVerdict = findViewById(R.id.tvAnvisaAlertVerdict);
 
         tvCaloriesValue = findViewById(R.id.tvCaloriesValue);
         tvSugarValue = findViewById(R.id.tvSugarValue);
@@ -234,6 +239,14 @@ public class ProductDetailActivity extends BaseActivity {
 
     private void setupProductImage(String imageUrl, boolean allowRetry) {
         if (imageUrl != null && !imageUrl.trim().isEmpty()) {
+            View.OnClickListener openFullImageListener = v -> showFullImageDialog(imageUrl);
+            if (cardProductImage != null) {
+                cardProductImage.setOnClickListener(openFullImageListener);
+            }
+            if (ivProductImage != null) {
+                ivProductImage.setOnClickListener(openFullImageListener);
+            }
+
             if (layoutPlaceholderImagem != null) {
                 layoutPlaceholderImagem.setVisibility(View.GONE);
             }
@@ -298,9 +311,10 @@ public class ProductDetailActivity extends BaseActivity {
                             }
                             if (ivProductImage != null) {
                                 ivProductImage.setVisibility(View.VISIBLE);
+                                ivProductImage.setOnClickListener(openFullImageListener);
                             }
                             if (cardProductImage != null) {
-                                cardProductImage.setOnClickListener(v -> showFullImageDialog(imageUrl));
+                                cardProductImage.setOnClickListener(openFullImageListener);
                             }
                             return false;
                         }
@@ -312,6 +326,7 @@ public class ProductDetailActivity extends BaseActivity {
             }
             if (ivProductImage != null) {
                 ivProductImage.setVisibility(View.GONE);
+                ivProductImage.setOnClickListener(null);
             }
             if (layoutPlaceholderImagem != null) {
                 layoutPlaceholderImagem.setVisibility(View.VISIBLE);
@@ -327,34 +342,99 @@ public class ProductDetailActivity extends BaseActivity {
             return;
         }
 
-        Dialog dialog = new Dialog(this);
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
 
-        ImageView fullImageView = new ImageView(this);
-        fullImageView.setLayoutParams(new ViewGroup.LayoutParams(
+        float density = getResources().getDisplayMetrics().density;
+        int padding24 = (int) (24 * density);
+        int size48 = (int) (48 * density);
+        int padding12 = (int) (12 * density);
+        int margin16 = (int) (16 * density);
+
+        FrameLayout container = new FrameLayout(this);
+        container.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        fullImageView.setAdjustViewBounds(true);
+
+        ImageView fullImageView = new ImageView(this);
+        FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+        );
+        fullImageView.setLayoutParams(imageParams);
+        fullImageView.setAdjustViewBounds(false);
         fullImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        fullImageView.setPadding(24, 24, 24, 24);
+        fullImageView.setPadding(padding24, padding24, padding24, padding24);
 
-        Glide.with(this)
-                .load(imageUrl)
-                .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .into(fullImageView);
+        ProgressBar progressBar = new ProgressBar(this);
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+        );
+        progressBar.setLayoutParams(progressParams);
+        progressBar.setVisibility(View.VISIBLE);
 
-        dialog.setContentView(fullImageView);
+        ImageView btnClose = new ImageView(this);
+        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(
+                size48,
+                size48,
+                Gravity.TOP | Gravity.END
+        );
+        closeParams.setMargins(margin16, margin16, margin16, margin16);
+        btnClose.setLayoutParams(closeParams);
+        btnClose.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
+        btnClose.setPadding(padding12, padding12, padding12, padding12);
+        ImageViewCompat.setImageTintList(btnClose, ColorStateList.valueOf(Color.WHITE));
+        btnClose.setContentDescription("Fechar imagem");
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(0xCC000000)); // Fundo escuro translúcido
-            dialog.getWindow().setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
+        container.addView(fullImageView);
+        container.addView(progressBar);
+        container.addView(btnClose);
+
+        String highResUrl = imageUrl;
+        if (imageUrl.contains(".400.jpg")) {
+            highResUrl = imageUrl.replace(".400.jpg", ".full.jpg");
+        } else if (imageUrl.contains(".200.jpg")) {
+            highResUrl = imageUrl.replace(".200.jpg", ".full.jpg");
         }
 
-        fullImageView.setOnClickListener(v -> dialog.dismiss());
+        Glide.with(this)
+                .load(highResUrl)
+                .thumbnail(Glide.with(this).load(imageUrl)) // Exibe a versão já em cache instantaneamente
+                .error(Glide.with(this).load(imageUrl))     // Fallback seguro caso a .full.jpg não exista
+                .diskCacheStrategy(DiskCacheStrategy.ALL)
+                .listener(new RequestListener<Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
+                        progressBar.setVisibility(View.GONE);
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target, DataSource dataSource, boolean isFirstResource) {
+                        progressBar.setVisibility(View.GONE);
+                        return false;
+                    }
+                })
+                .into(fullImageView);
+
+        dialog.setContentView(container);
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(0xFA000000)); // Quase opaco para foco total na imagem
+            dialog.getWindow().setWindowAnimations(android.R.style.Animation_Toast); // Transição suave de fade sem deslocamentos
+        }
+
+        View.OnClickListener dismissListener = v -> dialog.dismiss();
+        btnClose.setOnClickListener(dismissListener);
+        fullImageView.setOnClickListener(dismissListener);
+        container.setOnClickListener(dismissListener);
+
         dialog.show();
     }
 
@@ -558,7 +638,36 @@ public class ProductDetailActivity extends BaseActivity {
             if (tvAnvisaHeader != null) {
                 tvAnvisaHeader.setText("ALTO EM:");
             }
+            if (tvAnvisaAlertVerdict != null) {
+                tvAnvisaAlertVerdict.setVisibility(View.VISIBLE);
+                tvAnvisaAlertVerdict.setText(buildAnvisaVerdictText(hasSugar, hasFat, hasSodium));
+            }
         }
+    }
+
+    private String buildAnvisaVerdictText(boolean hasSugar, boolean hasFat, boolean hasSodium) {
+        List<String> excessos = new ArrayList<>(3);
+        if (hasSugar) {
+            excessos.add("açúcar");
+        }
+        if (hasFat) {
+            excessos.add("gordura saturada");
+        }
+        if (hasSodium) {
+            excessos.add("sódio");
+        }
+        if (excessos.isEmpty()) {
+            return "Atenção: Este produto ultrapassa os limites recomendados de nutrientes críticos para a saúde.";
+        }
+        String joined;
+        if (excessos.size() == 1) {
+            joined = excessos.get(0);
+        } else if (excessos.size() == 2) {
+            joined = excessos.get(0) + " e " + excessos.get(1);
+        } else {
+            joined = excessos.get(0) + ", " + excessos.get(1) + " e " + excessos.get(2);
+        }
+        return "Atenção: Produto alto em " + joined + " acima do padrão seguro da ANVISA.";
     }
 
     private void applyCardTheme(

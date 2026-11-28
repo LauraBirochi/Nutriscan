@@ -19,6 +19,9 @@
     <color name="divider_color">#2C3742</color>
     <color name="icon_tint">#26A69A</color>
 
+    <!-- Borda de confirmação de leitura do scanner (verde esmeralda) -->
+    <color name="scan_success_border">#10B981</color>
+
     <color name="btn_outlined_text">#F0F4F8</color>
     <color name="btn_outlined_stroke">#445362</color>
 </resources>

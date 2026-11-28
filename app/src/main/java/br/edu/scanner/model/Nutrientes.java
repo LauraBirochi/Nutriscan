@@ -178,6 +178,19 @@ public class Nutrientes implements Serializable {
                 && isSodioInformado();
     }
 
+    /**
+     * Indica se pelo menos um nutriente exibido ou avaliado na tela de detalhes foi informado.
+     */
+    public boolean hasNutrienteVisivelInformado() {
+        return tabelaNutricionalPresente && (
+                isCaloriasInformadas()
+                || isAcucaresInformados()
+                || isGordurasTotaisInformadas()
+                || isGordurasSaturadasInformadas()
+                || isSodioInformado()
+        );
+    }
+
     @Override
     public String toString() {
         return "Nutrientes{" +
