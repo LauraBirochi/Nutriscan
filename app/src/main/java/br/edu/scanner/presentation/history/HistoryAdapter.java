@@ -48,11 +48,21 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
 
     private final List<Produto> products = new ArrayList<>();
     private final OnProductClickListener clickListener;
+    private final boolean candidateMode;
     private final SimpleDateFormat fullDateFormat = new SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", Locale.getDefault());
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
 
     public HistoryAdapter(OnProductClickListener clickListener) {
+        this(clickListener, false);
+    }
+
+    private HistoryAdapter(OnProductClickListener clickListener, boolean candidateMode) {
         this.clickListener = clickListener;
+        this.candidateMode = candidateMode;
+    }
+
+    public static HistoryAdapter forManualCandidates(OnProductClickListener clickListener) {
+        return new HistoryAdapter(clickListener, true);
     }
 
     public void setProducts(List<Produto> newProducts) {
@@ -74,7 +84,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Produto produto = products.get(position);
-        holder.bind(produto, clickListener, fullDateFormat, timeFormat);
+        holder.bind(produto, clickListener, fullDateFormat, timeFormat, candidateMode);
     }
 
     @Override
@@ -111,7 +121,8 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
                 Produto produto,
                 OnProductClickListener listener,
                 SimpleDateFormat fullDateFormat,
-                SimpleDateFormat timeFormat
+                SimpleDateFormat timeFormat,
+                boolean candidateMode
         ) {
             Context context = itemView.getContext();
 
@@ -120,27 +131,41 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
             if (nome == null || nome.trim().isEmpty()) {
                 nome = "Produto sem nome";
             }
-            if (produto.getMarca() != null && !produto.getMarca().trim().isEmpty()) {
+            if (!candidateMode && produto.getMarca() != null && !produto.getMarca().trim().isEmpty()) {
                 tvProductName.setText(String.format("%s (%s)", nome, produto.getMarca()));
             } else {
                 tvProductName.setText(nome);
             }
 
-            // 2. Selo Resumido da ANVISA (Melhoria 1.2: valor central do app no histórico)
+            // 2. Selo Resumido da ANVISA (Melhoria 1.2: valor central do app no histórico e nos candidatos)
             setupAnvisaBadge(context, produto);
 
-            // 3. Data Explícita de Escaneamento contra ambiguidade com validade (Melhoria 1.1)
-            long timestamp = produto.getScannedAt();
-            if (timestamp > 0) {
-                if (DateUtils.isToday(timestamp)) {
-                    tvScanDate.setText(String.format("Escaneado hoje às %s", timeFormat.format(new Date(timestamp))));
-                } else if (DateUtils.isToday(timestamp + DateUtils.DAY_IN_MILLIS)) {
-                    tvScanDate.setText(String.format("Escaneado ontem às %s", timeFormat.format(new Date(timestamp))));
+            // 3. Subtítulo: Marca/EAN no modo de candidatos manuais ou Data Explícita no histórico (Melhoria 1.1)
+            if (candidateMode) {
+                String marca = produto.getMarca() != null ? produto.getMarca().trim() : "";
+                String ean = produto.getEan() != null ? produto.getEan().trim() : "";
+                if (!marca.isEmpty() && !ean.isEmpty()) {
+                    tvScanDate.setText(String.format("%s • EAN %s", marca, ean));
+                } else if (!marca.isEmpty()) {
+                    tvScanDate.setText(marca);
+                } else if (!ean.isEmpty()) {
+                    tvScanDate.setText(String.format("EAN %s", ean));
                 } else {
-                    tvScanDate.setText(String.format("Escaneado em %s", fullDateFormat.format(new Date(timestamp))));
+                    tvScanDate.setText("Cadastro equivalente");
                 }
             } else {
-                tvScanDate.setText("Data de leitura não disponível");
+                long timestamp = produto.getScannedAt();
+                if (timestamp > 0) {
+                    if (DateUtils.isToday(timestamp)) {
+                        tvScanDate.setText(String.format("Escaneado hoje às %s", timeFormat.format(new Date(timestamp))));
+                    } else if (DateUtils.isToday(timestamp + DateUtils.DAY_IN_MILLIS)) {
+                        tvScanDate.setText(String.format("Escaneado ontem às %s", timeFormat.format(new Date(timestamp))));
+                    } else {
+                        tvScanDate.setText(String.format("Escaneado em %s", fullDateFormat.format(new Date(timestamp))));
+                    }
+                } else {
+                    tvScanDate.setText("Data de leitura não disponível");
+                }
             }
 
             // 4. Carregamento da Imagem do Produto via Glide com placeholder desacoplado e retry seguro

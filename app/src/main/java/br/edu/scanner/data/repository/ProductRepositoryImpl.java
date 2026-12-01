@@ -199,6 +199,22 @@ public class ProductRepositoryImpl implements ProductRepository {
         EXHAUSTED_CASCADE_CACHE.clear();
     }
 
+    public static void removeFromCache(String barcode) {
+        if (barcode == null) return;
+        String sanitized = barcode.trim();
+        if (sanitized.isEmpty()) return;
+        MEMORY_CACHE.remove(sanitized);
+        EXHAUSTED_CASCADE_CACHE.remove(sanitized);
+        if (sanitized.length() == 12) {
+            MEMORY_CACHE.remove("0" + sanitized);
+            EXHAUSTED_CASCADE_CACHE.remove("0" + sanitized);
+        } else if (sanitized.length() == 13 && sanitized.startsWith("0")) {
+            String withoutZero = sanitized.substring(1);
+            MEMORY_CACHE.remove(withoutZero);
+            EXHAUSTED_CASCADE_CACHE.remove(withoutZero);
+        }
+    }
+
     @Override
     public boolean hasCachedProduct(String barcode) {
         return findCachedProduct(barcode) != null;

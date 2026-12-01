@@ -109,11 +109,11 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnPr
 
     private void showClearHistoryConfirmation() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Limpar Histórico")
-                .setMessage("Deseja remover todos os escaneamentos recentes salvos no aparelho?")
-                .setPositiveButton("Limpar", (dialog, which) -> {
+                .setTitle("Excluir Histórico")
+                .setMessage("Deseja excluir definitivamente todos os escaneamentos recentes salvos no aparelho?")
+                .setPositiveButton("Excluir tudo", (dialog, which) -> {
                     viewModel.clearHistory();
-                    Toast.makeText(this, "Histórico limpo com sucesso.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Histórico excluído definitivamente.", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();

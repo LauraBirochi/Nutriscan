@@ -112,10 +112,11 @@ public class HistoryRepositoryImpl implements HistoryRepository {
 
     @Override
     public void clearHistory() {
+        ProductRepositoryImpl.clearCache();
         executor.execute(() -> {
             try {
                 dao.clearAll();
-                Log.d(TAG, "Histórico limpo com sucesso.");
+                Log.d(TAG, "Histórico e cache em memória limpos definitivamente.");
             } catch (Exception e) {
                 Log.e(TAG, "Erro ao limpar histórico: " + e.getMessage(), e);
             }
@@ -126,10 +127,11 @@ public class HistoryRepositoryImpl implements HistoryRepository {
     public void removeScan(String ean) {
         if (ean == null || ean.trim().isEmpty()) return;
 
+        ProductRepositoryImpl.removeFromCache(ean);
         executor.execute(() -> {
             try {
                 dao.deleteByEan(ean);
-                Log.d(TAG, "Produto removido do histórico: " + ean);
+                Log.d(TAG, "Produto removido definitivamente do histórico: " + ean);
             } catch (Exception e) {
                 Log.e(TAG, "Erro ao remover produto do histórico: " + e.getMessage(), e);
             }
