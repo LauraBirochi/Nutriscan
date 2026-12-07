@@ -1,0 +1,244 @@
+﻿@startuml diagrama_classes
+mainframe **class** NutriScan — Escaneamento, Histórico e Domínio (v3)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam backgroundColor White
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam roundCorner 0
+skinparam linetype ortho
+skinparam nodesep 75
+skinparam ranksep 75
+skinparam padding 3
+
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+  BorderThickness 1
+  ArrowColor Black
+  ArrowThickness 1
+  FontColor Black
+  AttributeFontSize 10
+  StereotypeFontSize 10
+  StereotypeFontColor Black
+}
+skinparam package {
+  BackgroundColor White
+  BorderColor #555555
+  FontColor Black
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+  FontSize 10
+}
+
+hide circle
+hide empty members
+
+' ==========================================================
+' CAMADA DE APRESENTAÇÃO
+' ==========================================================
+package "Apresentação" {
+  class BarcodeAnalyzer {
+    - scanner: BarcodeScanner
+    - listener: BarcodeListener
+    + analyze(imageProxy: ImageProxy): void
+  }
+
+  interface BarcodeListener <<interface>> {
+    + onBarcodeDetected(rawValue: String, format: int): void
+  }
+
+  class ScanActivity {
+    - viewModel: ScanViewModel
+    - barcodeAnalyzer: BarcodeAnalyzer
+    + onBarcodeDetected(rawValue: String, format: int): void
+  }
+
+  class ScanViewModel {
+    - productRepository: ProductRepository
+    - historyRepository: HistoryRepository
+    - uiState: SafeMutableLiveData<ScanUiState>
+    + onBarcodeDetected(rawValue: String, isNetworkAvailable: boolean): boolean
+  }
+
+  class ScanUiState {
+    - status: Status
+    - produto: Produto
+    - errorMessage: String
+  }
+
+  class HistoryActivity {
+    - viewModel: HistoryViewModel
+    + onProductClick(produto: Produto): void
+  }
+
+  class HistoryViewModel {
+    - historyRepository: HistoryRepository
+    - recentScansLive: LiveData<List<Produto>>
+    + clearHistory(): void
+    + removeScan(ean: String): void
+  }
+}
+
+' ==========================================================
+' CAMADA DE DADOS
+' ==========================================================
+package "Dados" {
+  interface ProductRepository <<interface>> {
+    + getProductByBarcode(barcode: String, callback: ProductCallback): void
+    + hasCachedProduct(barcode: String): boolean
+    + cancelPendingRequests(): void
+  }
+
+  class ProductRepositoryImpl {
+    - api: OpenFoodFactsApi
+  }
+
+  interface OpenFoodFactsApi <<interface>> {
+    + getProduct(barcode: String, fields: String): Call<ProductResponseDto>
+  }
+
+  note bottom of OpenFoodFactsApi
+    Cliente HTTP (Retrofit) para o
+    serviço externo REST:
+    Open Food Facts API v2
+  end note
+
+  interface HistoryRepository <<interface>> {
+    + getRecentScansLive(): LiveData<List<Produto>>
+    + saveScan(produto: Produto): void
+    + clearHistory(): void
+    + removeScan(ean: String): void
+  }
+
+  class HistoryRepositoryImpl {
+    + {static} MAX_RECENT_ITEMS: int = 30 {readOnly}
+  }
+}
+
+' ==========================================================
+' CAMADA DE DOMÍNIO
+' ==========================================================
+package "Domínio" {
+  class Produto {
+    - ean: String
+    - nome: String
+    - marca: String
+    - nutriScore: String
+    - novaGroup: String
+    - liquido: boolean
+    - nutrientes: Nutrientes
+    - alertas: List<Alerta>
+    + possuiAlertasAnvisa(): boolean
+  }
+
+  class Nutrientes {
+    - acucaresAdicionadosG: double
+    - gordurasSaturadasG: double
+    - sodioMg: double
+    + isAvaliacaoAnvisaCompleta(): boolean
+  }
+
+  class Alerta {
+    - tipo: TipoAlerta
+    - mensagem: String
+  }
+
+  class ClassificacaoAnvisa <<utility>> {
+    + {static} LIMITE_ACUCAR_SOLIDO: double = 15.0 {readOnly}
+    + {static} LIMITE_GORDURA_SOLIDO: double = 6.0 {readOnly}
+    + {static} LIMITE_SODIO_SOLIDO: double = 600.0 {readOnly}
+    + {static} LIMITE_ACUCAR_LIQUIDO: double = 7.5 {readOnly}
+    + {static} LIMITE_GORDURA_LIQUIDO: double = 3.0 {readOnly}
+    + {static} LIMITE_SODIO_LIQUIDO: double = 300.0 {readOnly}
+    + {static} classificar(nutrientes: Nutrientes, ehLiquido: boolean): List<Alerta>
+  }
+
+  enum TipoAlerta <<enumeration>> {
+    ALTO_EM_ACUCAR_ADICIONADO
+    ALTO_EM_GORDURA_SATURADA
+    ALTO_EM_SODIO
+  }
+}
+
+note as Legenda
+  **Legenda — Convenções OMG UML 2.5**
+  • **Escopo:** fluxos de Escaneamento, Histórico e núcleo de Domínio
+    (detalhe de produto e conversores auxiliares omitidos).
+  • **Visibilidade e propriedades:** **+** público | **-** privado |
+    <u>sublinhado</u> = estático | {readOnly} = constante final.
+  • **Palavras-chave UML:** «interface», «enumeration».
+  • **Estereótipos (Perfil Padrão):** «utility», «use», «create».
+  • **Atributos e associações:** referências a classes do diagrama constam
+    no compartimento de atributos e em associações navegáveis unidirecionais
+    (multiplicidade na extremidade de destino, sem repetir o papel).
+  • **Tipos reativos e realização:** LiveData<T> / SafeMutableLiveData<T>
+    é modelado pelo tipo contido T; operações herdadas são omitidas nas *Impl.
+  • **Tipos externos (SDK/bibliotecas):** LiveData, Call, ImageProxy, BarcodeScanner.
+  • **Tipos do projeto omitidos por escopo:** SafeMutableLiveData,
+    ProductCallback, ProductResponseDto, Status.
+end note
+
+' ==========================================================
+' ORGANIZAÇÃO ESPACIAL
+' ==========================================================
+BarcodeAnalyzer -[hidden]right-> ScanActivity
+ProductRepository -[hidden]right-> HistoryRepository
+HistoryRepository -[hidden]right-> Produto
+Nutrientes -[hidden]right-> Alerta
+ClassificacaoAnvisa -[hidden]right-> TipoAlerta
+TipoAlerta -[hidden]down-> Legenda
+ClassificacaoAnvisa -[hidden]down-> Legenda
+
+' ==========================================================
+' RELACIONAMENTOS: APRESENTAÇÃO (ESCANEAMENTO & HISTÓRICO)
+' ==========================================================
+ScanActivity -left-> "1" BarcodeAnalyzer
+BarcodeAnalyzer -down-> "1" BarcodeListener
+ScanActivity ..|> BarcodeListener
+
+ScanActivity -down-> "1" ScanViewModel
+ScanViewModel -down-> "1" ScanUiState
+ScanActivity ..> ScanUiState : <<use>>
+
+HistoryActivity -down-> "1" HistoryViewModel
+ScanViewModel -[hidden]down-> HistoryActivity
+HistoryViewModel -[hidden]right-> ScanUiState
+
+ScanUiState -down-> "0..1  " Produto
+HistoryViewModel -down-> "0..*  " Produto
+
+' ==========================================================
+' RELACIONAMENTOS: APRESENTAÇÃO -> DADOS
+' ==========================================================
+ScanViewModel -down-> "1" ProductRepository
+ScanViewModel -down-> "1" HistoryRepository
+HistoryViewModel -down-> "1" HistoryRepository
+
+' ==========================================================
+' RELACIONAMENTOS: DADOS -> INTERFACES, API & DOMÍNIO
+' ==========================================================
+ProductRepositoryImpl .up.|> ProductRepository
+ProductRepositoryImpl -down-> "1" OpenFoodFactsApi
+ProductRepositoryImpl ..> ClassificacaoAnvisa : <<use>>
+
+HistoryRepositoryImpl .up.|> HistoryRepository
+
+ProductRepository .right.> Produto : <<use>>
+HistoryRepository .right.> Produto : <<use>>
+
+' ==========================================================
+' RELACIONAMENTOS: DOMÍNIO
+' ==========================================================
+Produto -down-> "1" Nutrientes
+Produto -down-> "0..*" Alerta
+Alerta -down-> "1  " TipoAlerta
+
+Nutrientes <.down. ClassificacaoAnvisa : <<use>>
+Alerta <.down. ClassificacaoAnvisa : <<create>>
+
+@enduml

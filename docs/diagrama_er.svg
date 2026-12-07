@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 400" width="540" height="400" style="background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+
+  <!-- ================= TABELA: recent_products ================= -->
+  <g transform="translate(25, 20)">
+    <!-- Borda externa da tabela (estilo draw.io / UML relacional) -->
+    <rect x="0" y="0" width="490" height="360" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Cabeçalho da Entidade: recent_products -->
+    <rect x="0" y="0" width="490" height="30" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+    <text x="245" y="21" font-size="13.5" font-weight="bold" fill="#000000" text-anchor="middle">recent_products</text>
+
+    <!-- Linha divisória horizontal da PK -->
+    <line x1="0" y1="58" x2="490" y2="58" stroke="#000000" stroke-width="1.5"/>
+    <!-- Divisória vertical entre coluna PK e Atributos -->
+    <line x1="46" y1="30" x2="46" y2="360" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Coluna PK -->
+    <text x="23" y="49" font-size="12" font-weight="bold" fill="#000000" text-anchor="middle">PK</text>
+    <!-- Atributo ean sublinhado -->
+    <text x="58" y="49" font-size="12" font-weight="bold" fill="#000000" text-decoration="underline">ean</text>
+    <text x="86" y="49" font-size="12" font-weight="normal" fill="#000000">TEXT NOT NULL</text>
+
+    <!-- Atributos da Entidade validados contra AppDatabase_Impl.java -->
+    <g transform="translate(58, 64)" font-size="11.5" fill="#000000">
+      <text x="0" y="16">nome TEXT</text>
+      <text x="0" y="37">marca TEXT</text>
+      <text x="0" y="58">image_url TEXT</text>
+      <text x="0" y="79">image_nutrition_url TEXT</text>
+      <text x="0" y="100">categoria TEXT</text>
+      <text x="0" y="121">nutri_score TEXT</text>
+      <text x="0" y="142">nova_group TEXT</text>
+      <text x="0" y="163">liquido INTEGER NOT NULL</text>
+      <text x="0" y="184">nutrientes TEXT (JSON)</text>
+      <text x="0" y="205">alertas TEXT (JSON)</text>
+      <text x="0" y="226">ingredientes TEXT</text>
+      <text x="0" y="247">auditado_via_rotulo_oficial INTEGER NOT NULL</text>
+      <text x="0" y="268">scanned_at INTEGER NOT NULL</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 320" width="780" height="320" style="background:#ffffff; font-family:Arial, Helvetica, sans-serif;">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+
+  <!-- ================= TABELA 1: Produto ================= -->
+  <g transform="translate(20, 20)">
+    <!-- Borda externa da tabela -->
+    <rect x="0" y="0" width="330" height="280" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Cabeçalho da Entidade: Produto -->
+    <rect x="0" y="0" width="330" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+    <text x="165" y="19" font-size="13" font-weight="bold" fill="#000000" text-anchor="middle">Produto</text>
+
+    <!-- Linha PK: ean -->
+    <line x1="0" y1="56" x2="330" y2="56" stroke="#000000" stroke-width="1.5"/>
+    <!-- Divisória vertical -->
+    <line x1="42" y1="28" x2="42" y2="280" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Coluna PK -->
+    <text x="21" y="47" font-size="12" font-weight="bold" fill="#000000" text-anchor="middle">PK</text>
+    <text x="52" y="47" font-size="12" font-weight="bold" fill="#000000" text-decoration="underline">ean</text>
+
+    <!-- Atributos -->
+    <g transform="translate(52, 60)" font-size="11.5" fill="#000000">
+      <text x="0" y="15">nome VARCHAR(255), NOT NULL</text>
+      <text x="0" y="34">marca VARCHAR(255), NOT NULL</text>
+      <text x="0" y="53">image_url VARCHAR(500)</text>
+      <text x="0" y="72">categoria VARCHAR(255), NOT NULL</text>
+      <text x="0" y="91">nutri_score VARCHAR(1)</text>
+      <text x="0" y="110">nova_group INT</text>
+      <text x="0" y="129">liquido BOOLEAN, NOT NULL</text>
+      <text x="0" y="148">nutrientes TEXT (JSON), NOT NULL</text>
+      <text x="0" y="167">alertas TEXT (JSON), NOT NULL</text>
+      <text x="0" y="186">ingredientes TEXT</text>
+      <text x="0" y="205">auditado_via_rotulo_oficial BOOLEAN</text>
+    </g>
+  </g>
+
+  <!-- ================= LINHA DE RELACIONAMENTO ================= -->
+  <line x1="350" y1="150" x2="450" y2="150" stroke="#000000" stroke-width="1.5"/>
+  <text x="360" y="142" font-size="12" font-weight="normal" fill="#000000">1</text>
+  <text x="435" y="142" font-size="12" font-weight="normal" fill="#000000">1</text>
+
+  <!-- ================= TABELA 2: Historico_Escaneamento ================= -->
+  <g transform="translate(450, 75)">
+    <!-- Borda externa da tabela -->
+    <rect x="0" y="0" width="310" height="135" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Cabeçalho da Entidade: Historico_Escaneamento -->
+    <rect x="0" y="0" width="310" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+    <text x="155" y="19" font-size="13" font-weight="bold" fill="#000000" text-anchor="middle">Historico_Escaneamento</text>
+
+    <!-- Linha PK: id -->
+    <line x1="0" y1="56" x2="310" y2="56" stroke="#000000" stroke-width="1.5"/>
+    <!-- Linha FK: ean -->
+    <line x1="0" y1="84" x2="310" y2="84" stroke="#000000" stroke-width="1.5"/>
+    <!-- Divisória vertical -->
+    <line x1="42" y1="28" x2="42" y2="135" stroke="#000000" stroke-width="1.5"/>
+
+    <!-- Coluna PK e FK1 -->
+    <text x="21" y="47" font-size="12" font-weight="bold" fill="#000000" text-anchor="middle">PK</text>
+    <text x="52" y="47" font-size="12" font-weight="bold" fill="#000000" text-decoration="underline">id</text>
+
+    <text x="21" y="75" font-size="11.5" font-weight="normal" fill="#000000" text-anchor="middle">FK1</text>
+    <text x="52" y="75" font-size="12" font-weight="normal" fill="#000000">ean</text>
+
+    <!-- Atributos -->
+    <g transform="translate(52, 90)" font-size="11.5" fill="#000000">
+      <text x="0" y="22">scanned_at BIGINT (DATETIME), NOT NULL</text>
+    </g>
+  </g>
+</svg>

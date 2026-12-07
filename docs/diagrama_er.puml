@@ -1,0 +1,41 @@
+@startuml diagrama_er_nutriscan
+' ==============================================================================
+' Diagrama Entidade-Relacionamento — Tabela Única Validada contra o Room Database
+' Banco de Dados: nutriscan_database (SQLite / Room Database v2)
+' Tabela: recent_products
+' ==============================================================================
+
+!theme plain
+skinparam roundCorner 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam backgroundColor White
+
+skinparam entity {
+  BackgroundColor White
+  BorderColor Black
+  BorderThickness 1.5
+  HeaderBackgroundColor White
+  FontColor Black
+  FontStyle bold
+}
+
+entity "recent_products" as recent_products {
+  * **ean** : TEXT <<PK>> [NOT NULL]
+  --
+  nome : TEXT
+  marca : TEXT
+  image_url : TEXT
+  image_nutrition_url : TEXT
+  categoria : TEXT
+  nutri_score : TEXT
+  nova_group : TEXT
+  liquido : INTEGER [NOT NULL]
+  nutrientes : TEXT (JSON)
+  alertas : TEXT (JSON)
+  ingredientes : TEXT
+  auditado_via_rotulo_oficial : INTEGER [NOT NULL]
+  scanned_at : INTEGER [NOT NULL]
+}
+
+@enduml
